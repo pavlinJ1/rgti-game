@@ -45,6 +45,17 @@ console.log(scene);
 const player = scene.getEntityByName('Okostje');
 player?.addComponent(new Player());
 
+const playerTransform = player?.getComponent(Transform);
+if (playerTransform) {
+    const [x, y, z] = playerTransform.location;
+    playerTransform.location = [x, y + 0.2, z];
+}
+
+const ground = scene.getEntityByName('Ravnina.004');
+const groundTransform = ground?.getComponent(Transform);
+if (groundTransform) {
+    groundTransform.scale = [10, 1, 10];
+}
 
 const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
 const cameraTransform = cameraEntity?.getComponent(Transform);

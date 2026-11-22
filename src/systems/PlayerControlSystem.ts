@@ -1,14 +1,12 @@
 import type { Scene } from "../Scene.ts";
 import { Player } from "../components/Player.ts";
-import { Transform } from "../components/Transform.ts";
+import {Transform, TransformType} from "../components/Transform.ts";
 import { Camera } from "../components/Camera.ts";
 import { mat4, quat, vec3 } from "gl-matrix";
 
 export function movePlayer(scene: Scene, pressedKeys: ReadonlySet<string>, dt: number) {
-    const moveX =
-        Number(pressedKeys.has('KeyD')) - Number(pressedKeys.has('KeyA'));
-    const moveZ =
-        Number(pressedKeys.has('KeyS')) - Number(pressedKeys.has('KeyW'));
+    const moveX = Number(pressedKeys.has('KeyD')) - Number(pressedKeys.has('KeyA'));
+    const moveZ = Number(pressedKeys.has('KeyS')) - Number(pressedKeys.has('KeyW'));
 
     const directionLength = Math.hypot(moveX, moveZ);
     if (directionLength === 0) {
@@ -16,18 +14,25 @@ export function movePlayer(scene: Scene, pressedKeys: ReadonlySet<string>, dt: n
     }
 
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
-    if (!playerEntity) {
+    const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
+    if (!playerEntity || !cameraEntity) {
         return;
     }
     const player = playerEntity.getComponent(Player);
-    const transform = playerEntity.getComponent(Transform);
-    if (!player || !transform) {
+    const playerTransform = playerEntity.getComponent(Transform);
+    const cameraTransform = cameraEntity?.getComponent(Transform);
+    if (!player || !playerTransform || !cameraTransform) {
         return;
     }
 
     const step = (player.moveSpeed * dt) / directionLength;
-    const [x, y, z] = transform.location;
-    transform.location = [x + moveX * step, y, z + moveZ * step];
+    const [pX, pY, pZ] = playerTransform.location;
+    const [camX, camY, camZ] = cameraTransform.location;
+    const [focusX, focusY, focusZ] = cameraTransform.target
+    playerTransform.location = [pX + moveX * step, pY, pZ + moveZ * step];
+    cameraTransform.location = [camX + moveX * step, camY, camZ + moveZ * step];
+    cameraTransform.target = [focusX + moveX * step, focusY, focusZ + moveZ * step];
+
 }
 
 
