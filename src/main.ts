@@ -3,11 +3,14 @@ import { updateBuffers } from "./systems/BufferUpdateSystem.ts";
 import { prepareRendering } from "./systems/PrepareRenderSystem.ts";
 import { render } from "./systems/RenderSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
-import { animate as animateScene, playAnimation } from "./systems/AnimationSystem.ts";
+import { animate as animateScene} from "./systems/AnimationSystem.ts";
 import { createBuffers } from "./systems/BufferInitSystem.ts";
 import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { Camera } from "./components/Camera.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
+import { Transform, TransformType } from "./components/Transform.ts";
+import { Player } from "./components/Player.ts";
+import { movePlayer, aimPlayer } from "./systems/PlayerControlSystem.ts";
 import { KeyframeAnimations } from "./components/KeyframeAnimation.ts";
 
 
@@ -40,8 +43,17 @@ if (!scene) {
 }
 console.log(scene);
 const player = scene.getEntityByName('Okostje');
-if (player) {
-    playAnimation(scene, player, 'dance');
+player?.addComponent(new Player());
+
+
+const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
+const cameraTransform = cameraEntity?.getComponent(Transform);
+
+if (cameraTransform) {
+    cameraTransform.transformType = TransformType.LookAt;
+    cameraTransform.location = [0, 30, 20];
+    cameraTransform.target = [0, 0, 0];
+    cameraTransform.up = [0, 1, 0];
 }
 
 
@@ -105,6 +117,29 @@ function resize() {
 window.addEventListener('resize', (_) => resize());
 resize();
 
+const pressedKeys = new Set<string>();
+let pointer: { x: number; y: number } | null = null;
+
+window.addEventListener('keydown', (event) => {
+    pressedKeys.add(event.code);
+});
+
+window.addEventListener('keyup', (event) => {
+    pressedKeys.delete(event.code);
+});
+
+window.addEventListener('blur', () => {
+    pressedKeys.clear();
+});
+
+canvas.addEventListener('pointermove', (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
+});
+
+canvas.addEventListener('pointerleave', () => {
+    pointer = null;
+});
+
 
 // ------ Start game loop ------ //
 
@@ -118,6 +153,10 @@ function update(timestamp: number) {
     lastTime = timestamp;
 
     animateScene(scene, dt);
+    movePlayer(scene, pressedKeys, dt);
+    if (pointer && canvas) {
+        aimPlayer(scene, canvas, pointer);
+    }
     computeTransforms(scene);
     computeSkins(scene);
     updateBuffers(renderState, scene);
