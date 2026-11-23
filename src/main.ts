@@ -10,7 +10,7 @@ import { Camera } from "./components/Camera.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
-import { movePlayer, aimPlayer } from "./systems/PlayerControlSystem.ts";
+import { movePlayer, updateCamera, aimPlayer } from "./systems/PlayerControlSystem.ts";
 import { KeyframeAnimations } from "./components/KeyframeAnimation.ts";
 
 
@@ -62,8 +62,6 @@ const cameraTransform = cameraEntity?.getComponent(Transform);
 
 if (cameraTransform) {
     cameraTransform.transformType = TransformType.LookAt;
-    cameraTransform.location = [0, 30, 20];
-    cameraTransform.target = [0, 0, 0];
     cameraTransform.up = [0, 1, 0];
 }
 
@@ -165,6 +163,7 @@ function update(timestamp: number) {
 
     animateScene(scene, dt);
     movePlayer(scene, pressedKeys, dt);
+    updateCamera(scene);
     if (pointer && canvas) {
         aimPlayer(scene, canvas, pointer);
     }
