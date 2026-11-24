@@ -10,7 +10,9 @@ import { Camera } from "./components/Camera.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
-import { movePlayer, updateCamera, aimPlayer } from "./systems/PlayerControlSystem.ts";
+import { Zombie } from "./components/Zombie.ts";
+import { movePlayer, updateCamera, aimPlayer, shoot } from "./systems/PlayerSystem.ts";
+import { checkZombieHealth, moveZombies } from "./systems/ZombieSystem.ts";
 import { KeyframeAnimations } from "./components/KeyframeAnimation.ts";
 
 
@@ -63,6 +65,26 @@ const cameraTransform = cameraEntity?.getComponent(Transform);
 if (cameraTransform) {
     cameraTransform.transformType = TransformType.LookAt;
     cameraTransform.up = [0, 1, 0];
+}
+
+// ------ Scena za zombija (zacasno) ------ //
+
+const zombieParser = new GLTFParser();
+const zombieGltf = await fetch("data/demo_scene.gltf").then((response) =>
+    response.text(),
+);
+await zombieParser.setJson(zombieGltf, "data/");
+
+const zombieScene = await zombieParser.parseScene(0);
+console.log(zombieScene);
+
+const zombie = zombieScene?.getEntityByName("Icosphere");
+const zombieTransform = zombie?.getComponent(Transform);
+
+if (zombie && zombieTransform) {
+    zombieTransform.location = [5, 1, 3];
+    zombie.addComponent(new Zombie());
+    scene.addEntity(zombie);
 }
 
 
@@ -127,6 +149,8 @@ window.addEventListener('resize', (_) => resize());
 resize();
 
 const pressedKeys = new Set<string>();
+let hasShot = false;
+
 let pointer: { x: number; y: number } | null = null;
 
 window.addEventListener('keydown', (event) => {
@@ -149,6 +173,11 @@ canvas.addEventListener('pointerleave', () => {
     pointer = null;
 });
 
+canvas.addEventListener('pointerdown', (event) => {
+    if (event.button === 0) {
+        hasShot = true;
+    }
+});
 
 // ------ Start game loop ------ //
 
@@ -167,6 +196,12 @@ function update(timestamp: number) {
     if (pointer && canvas) {
         aimPlayer(scene, canvas, pointer);
     }
+    if (hasShot) {
+        shoot(scene);
+        hasShot = false;
+    }
+    checkZombieHealth(scene);
+    moveZombies(scene, dt);
     computeTransforms(scene);
     computeSkins(scene);
     updateBuffers(renderState, scene);
