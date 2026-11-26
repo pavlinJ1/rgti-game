@@ -1,0 +1,106 @@
+import { vec3 } from "gl-matrix";
+import type { Scene } from "../Scene.ts";
+import { Bullet } from "../components/Bullet.ts";
+import { Transform, TransformType } from "../components/Transform.ts";
+import { Player } from "../components/Player.ts";
+import { Entity } from "../Entity.ts";
+import { Zombie } from "../components/Zombie.ts";
+import { CylinderHitbox } from "../components/CylinderHitbox.ts";
+
+export function updateProjectiles(scene: Scene, dt: number) {
+    const zombies = scene.getEntitiesByComponent(Zombie);
+
+    for (const bulletEntity of scene.getEntitiesByComponent(Bullet)) {
+        const bullet = bulletEntity.getComponent(Bullet);
+        const bulletTransform = bulletEntity.getComponent(Transform);
+        if (!bullet || !bulletTransform) {
+            continue;
+        }
+
+        bullet.lifetime -= dt;
+        if (bullet.lifetime <= 0) {
+            scene.removeEntity(bulletEntity);
+            continue;
+        }
+
+        // da nebo metek slucajno med frami preskocil zombija ker gre prehitro
+        const start = bulletTransform.location;
+        const end = vec3.scaleAndAdd(vec3.create(), start, bullet.directionalVelocity, dt);
+
+        let hitZombie: Zombie | null = null;
+        let earliestHit = Infinity;
+
+        for (const zombieEntity of zombies) {
+            const zombie = zombieEntity.getComponent(Zombie);
+            const hitbox = zombieEntity.getComponent(CylinderHitbox);
+            const transform = zombieEntity.getComponent(Transform);
+            if (!zombie || zombie.health <= 0 || !hitbox || !transform) continue;
+
+            const entry = firstCylinderHit(
+                start, end, transform.location, hitbox.radius,
+            );
+
+            if (entry !== null && entry < earliestHit) {
+                earliestHit = entry;
+                hitZombie = zombie;
+            }
+        }
+
+        if (hitZombie) {
+            hitZombie.health -= bullet.damage;
+            console.log("Zombie health:", hitZombie.health);
+            scene.removeEntity(bulletEntity);
+            continue;
+        }
+
+        bulletTransform.location = end;
+    }
+}
+
+export function shoot(scene: Scene) {
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const playerTransform = playerEntity.getComponent(Transform);
+    const player = playerEntity.getComponent(Player);
+    if (!player || !playerTransform) {
+        return;
+    }
+    const shotDirection = vec3.transformQuat(vec3.create(), [0, 0, 1], playerTransform.rotation,);
+    
+    const bullet = new Entity();
+    const bulletTransform = new Transform(TransformType.Free);
+    bulletTransform.location = vec3.clone(playerTransform.location);
+    bulletTransform.location[1] = 1;
+
+    bullet.addComponent(bulletTransform);
+    bullet.addComponent(new Bullet(shotDirection));
+    scene.addEntity(bullet)
+}
+
+// funkcija vrne koliko dalec med 2 frami metek zadene hitbox od zombija, ce ga ne zadene vrne null
+function firstCylinderHit(start: vec3, end: vec3, center: vec3, radius: number): number | null {
+    
+    const offsetX = start[0] - center[0];
+    const offsetZ = start[2] - center[2];
+
+    const c = offsetX ** 2 + offsetZ ** 2 - radius ** 2;
+    if (c <= 0) {
+        return 0; 
+    }
+
+    const dx = end[0] - start[0];
+    const dz = end[2] - start[2];
+
+    const a = dx ** 2 + dz ** 2;
+    if (a === 0) {
+        return null;
+    }
+
+    const b = 2 * (offsetX * dx + offsetZ * dz);
+    const discriminant = b ** 2 - 4 * a * c;
+    if (discriminant < 0) {
+        return null;
+    }
+
+    const entry = (-b - Math.sqrt(discriminant)) / (2 * a);
+    return entry >= 0 && entry <= 1 ? entry : null;
+}

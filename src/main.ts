@@ -11,9 +11,10 @@ import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import { movePlayer, updateCamera, aimPlayer, shoot } from "./systems/PlayerSystem.ts";
+import { movePlayer, updateCamera, aimPlayer } from "./systems/PlayerSystem.ts";
 import { checkZombieHealth, moveZombies } from "./systems/ZombieSystem.ts";
-import { KeyframeAnimations } from "./components/KeyframeAnimation.ts";
+import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
+import { CylinderHitbox } from "./components/CylinderHitbox.ts";
 
 
 // ------ Create sample scene ------ //
@@ -84,6 +85,7 @@ const zombieTransform = zombie?.getComponent(Transform);
 if (zombie && zombieTransform) {
     zombieTransform.location = [5, 1, 3];
     zombie.addComponent(new Zombie());
+    zombie.addComponent(new CylinderHitbox(1));
     scene.addEntity(zombie);
 }
 
@@ -202,6 +204,8 @@ function update(timestamp: number) {
     }
     checkZombieHealth(scene);
     moveZombies(scene, dt);
+    updateProjectiles(scene, dt);
+
     computeTransforms(scene);
     computeSkins(scene);
     updateBuffers(renderState, scene);
