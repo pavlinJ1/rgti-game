@@ -81,9 +81,9 @@ function firstCylinderHit(start: vec3, end: vec3, center: vec3, radius: number):
     
     const offsetX = start[0] - center[0];
     const offsetZ = start[2] - center[2];
-
-    const c = offsetX ** 2 + offsetZ ** 2 - radius ** 2;
-    if (c <= 0) {
+    // kvadrat hipotenuze med metkom in centrom
+    const distanceFromCenter = Math.hypot(offsetX, offsetZ);
+    if (distanceFromCenter <= radius) {
         return 0; 
     }
 
@@ -96,6 +96,7 @@ function firstCylinderHit(start: vec3, end: vec3, center: vec3, radius: number):
     }
 
     const b = 2 * (offsetX * dx + offsetZ * dz);
+    const c = offsetX ** 2 + offsetZ ** 2 - radius ** 2;
     const discriminant = b ** 2 - 4 * a * c;
     if (discriminant < 0) {
         return null;
