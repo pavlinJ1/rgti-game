@@ -66,6 +66,18 @@ export function aimPlayer(scene: Scene, canvas: HTMLCanvasElement, pointer: { x:
     playerTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], angle,);
 }
 
+export function checkPlayerHealth(scene: Scene) {
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const player = playerEntity.getComponent(Player);
+    if (!player) {
+        return;
+    }
+    if (player.health <= 0) {
+        console.log("Game Over");
+        scene.removeEntity(playerEntity);
+    }
+}
+
 function pointerToGround(cameraEntity: Entity, pointer_x: number, pointer_y: number, canvas: HTMLCanvasElement) {
     const camera = cameraEntity.getComponent(Camera);
     const cameraTransform = cameraEntity.getComponent(Transform);

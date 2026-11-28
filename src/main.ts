@@ -11,8 +11,8 @@ import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import { movePlayer, updateCamera, aimPlayer } from "./systems/PlayerSystem.ts";
-import { checkZombieHealth, moveZombies } from "./systems/ZombieSystem.ts";
+import {movePlayer, updateCamera, aimPlayer, checkPlayerHealth} from "./systems/PlayerSystem.ts";
+import {checkZombieHealth, moveZombies, zombieAttack} from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
 import { Light, LightType } from "./components/Light.ts";
@@ -20,6 +20,7 @@ import { Entity } from "./Entity.ts";
 import {createCube} from "./Utils.js";
 import {vec3} from "gl-matrix";
 import {Mesh} from "./components/Mesh.js";
+import {resolvePlayerCollision} from "./systems/CollisionSystem.js";
 
 // ------ Create sample scene ------ //
 
@@ -51,6 +52,7 @@ if (!scene) {
 console.log(scene);
 const player = scene.getEntityByName('Okostje');
 player?.addComponent(new Player());
+player?.addComponent(new CylinderHitbox(0.5));
 
 const playerTransform = player?.getComponent(Transform);
 if (playerTransform) {
@@ -216,6 +218,7 @@ function update(timestamp: number) {
 
     animateScene(scene, dt);
     movePlayer(scene, pressedKeys, dt);
+    resolvePlayerCollision(scene);
     updateCamera(scene);
     if (pointer && canvas) {
         aimPlayer(scene, canvas, pointer);
@@ -228,8 +231,10 @@ function update(timestamp: number) {
         }
         hasShot = false;
     }
+    checkPlayerHealth(scene);
     checkZombieHealth(scene);
     moveZombies(scene, dt);
+    zombieAttack(scene, dt);
     updateProjectiles(scene, dt);
 
     computeTransforms(scene);
