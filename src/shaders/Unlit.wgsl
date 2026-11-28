@@ -17,6 +17,7 @@ struct SkinnedVertexInput {
 struct VertexOutput {
    @builtin(position) position: vec4f, 
    @location(0) uv: vec2f,
+   @location(1) worldNormal: vec3f,     //the value that vertex shader will pass to fragment shader
 }
 
 struct Camera {
@@ -26,7 +27,15 @@ struct Camera {
 
 struct Model {
     matrix: mat4x4f,
+    normalMatrix: mat4x4f,  //matrika normal - za shaderje
 }
+struct Lighting {
+    directionIntensity: vec4f,
+    color: vec4f,
+}
+
+
+@group(0) @binding(1) var<uniform> lighting: Lighting;
 
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(1) @binding(0) var<uniform> model: Model;
@@ -42,9 +51,10 @@ fn vertex(input:VertexInput) -> VertexOutput {
     var output: VertexOutput;
     output.position = position;
     output.uv = input.uv;
+    output.worldNormal =
+        normalize((model.normalMatrix * vec4f(input.normal, 0.0)).xyz);
     return output;
 }
-
 @vertex
 fn vertexSkinned(input: SkinnedVertexInput) -> VertexOutput {
     let skin =
@@ -56,10 +66,21 @@ fn vertexSkinned(input: SkinnedVertexInput) -> VertexOutput {
     var output: VertexOutput;
     output.position = camera.projection * camera.view * model.matrix * skin * vec4f(input.position, 1.0);
     output.uv = input.uv;
+    output.worldNormal =
+        normalize((model.normalMatrix * skin * vec4f(input.normal, 0.0)).xyz);
     return output;
 }
 
+//LAMBER SHADER
 @fragment
 fn fragment(input: VertexOutput) -> @location(0) vec4f {
-    return textureSample(baseTexture, textureSampler, input.uv);
+    let albedo = textureSample(baseTexture, textureSampler, input.uv) * color;
+    let N = normalize(input.worldNormal);
+    let L = normalize(-lighting.directionIntensity.xyz);
+    let diffuse = max(dot(N, L), 0.0) * lighting.directionIntensity.w;
+
+    return vec4f(
+        albedo.rgb * (vec3f(0.1) + lighting.color.rgb * diffuse),
+        albedo.a
+    );
 }

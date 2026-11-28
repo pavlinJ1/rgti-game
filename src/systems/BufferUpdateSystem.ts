@@ -6,6 +6,8 @@ import { Mesh } from "../components/Mesh.ts";
 import type { Entity } from "../Entity.ts";
 import { BasicMaterial } from "../data/Material.ts";
 import { Skin } from "../components/Skin.ts";
+import { mat4 } from "gl-matrix";
+
 
 export function _writeCameraBuffer(state: RenderState, entity: Entity) {
     const camera = entity.getComponent(Camera);
@@ -35,7 +37,15 @@ export function _writeTransformBuffer(state: RenderState, entity: Entity) {
     }
 
     if (transform.uniformBuffer) {
+        const normalMatrix = mat4.create();
+        if (!mat4.invert(normalMatrix, transform.worldMatrix)) {
+            throw Error("Cannot calculate normal matrix for a singular transform.");
+        }
+        mat4.transpose(normalMatrix, normalMatrix);
+
         state.device.queue.writeBuffer(transform.uniformBuffer, 0, transform.worldMatrix);
+        state.device.queue.writeBuffer(transform.uniformBuffer, 64, normalMatrix);
+        //state.device.queue.writeBuffer(transform.uniformBuffer, 0, transform.worldMatrix);
     } else {
         console.warn("Transform buffer was not initialized! Ignoring...");
     }

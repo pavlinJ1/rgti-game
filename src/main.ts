@@ -15,7 +15,8 @@ import { movePlayer, updateCamera, aimPlayer } from "./systems/PlayerSystem.ts";
 import { checkZombieHealth, moveZombies } from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
-
+import { Light, LightType } from "./components/Light.ts";
+import { Entity } from "./Entity.ts";
 
 // ------ Create sample scene ------ //
 
@@ -62,6 +63,13 @@ if (groundTransform) {
 
 const cameraEntity = scene.getEntitiesByComponent(Camera)[0];
 const cameraTransform = cameraEntity?.getComponent(Transform);
+
+//lucka
+const lightEntity = new Entity;
+lightEntity.name = "DirectionalLight"; //usmerjena (ni tocka oz spot)
+lightEntity.addComponent(new Transform(TransformType.Free));
+lightEntity.addComponent(new Light(LightType.Directional)); //iz light.ts
+scene.addEntity(lightEntity);
 
 if (cameraTransform) {
     cameraTransform.transformType = TransformType.LookAt;

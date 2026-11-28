@@ -40,7 +40,7 @@ function _createTransformBuffers(state: RenderState, entity: Entity) {
         return;
     }
 
-    let transformMatrixSize = 16 * 4;
+    let transformMatrixSize = 2 * 16 * 4; //updatano zaradi shaderjev (128 bytov zaradi 2 matrik v Model, dodali smo matriko normal)
     transform.uniformBuffer = state.device.createBuffer({
         size: transformMatrixSize,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM

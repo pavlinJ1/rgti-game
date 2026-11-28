@@ -7,7 +7,7 @@ import type { Entity } from "../Entity.ts";
 import type { RenderState } from "../RenderState.ts";
 import type { Scene } from "../Scene.ts";
 import shaderCode from "../shaders/Unlit.wgsl?raw";
-
+import { Light } from "../components/Light.ts";
 
 /**
  * A simple renderer that uses an unlit shader (Unlit.wgsl)
@@ -46,6 +46,11 @@ export class UnlitRenderer {
                 binding: 0,  // View + Projection matrix
                 visibility: GPUShaderStage.VERTEX,
                 buffer: { type: 'uniform' }
+            },
+            {
+            binding: 1,
+            visibility: GPUShaderStage.FRAGMENT,        //osvetljevanje v fragmentih
+            buffer: { type: 'uniform' }
             }]
         });
 
@@ -193,6 +198,26 @@ export class UnlitRenderer {
         });
 
         // Bind Groups
+        const lightEntity = scene.getEntitiesByComponent(Light)[0];
+        const light = lightEntity?.getComponent(Light);
+
+        if (!light) {
+            throw Error("No light found in scene!");
+        }
+
+        
+        const lightBuffer = renderState.device.createBuffer({
+            label: 'DirectionalLightUniform',
+            size: 32, // two vec4f values
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+        });
+
+        // Temporary direction: light rays travel downward.
+        // Your Light component doesn't currently store a direction.
+        renderState.device.queue.writeBuffer(lightBuffer, 0, new Float32Array([
+            -0.2, -0.4, 0, 0.7,        //x, y, z, light.intensity (default=1.0)
+            light.color[0], light.color[1], light.color[2], 0
+        ]));
 
         const cameraComponent = camera.getComponent(Camera);
         if (!cameraComponent || !cameraComponent.cameraBuffer) {
@@ -203,6 +228,10 @@ export class UnlitRenderer {
             entries: [{
                 binding: 0,
                 resource: cameraComponent.cameraBuffer
+            },
+            {
+                binding: 1,
+                resource: lightBuffer
             }]
         });
 
