@@ -79,10 +79,10 @@ export function shoot(scene: Scene) {
 // funkcija vrne koliko dalec med 2 frami metek zadene hitbox od zombija, ce ga ne zadene vrne null
 function firstCylinderHit(start: vec3, end: vec3, center: vec3, radius: number): number | null {
     
-    const offsetX = start[0] - center[0];
-    const offsetZ = start[2] - center[2];
+    const relativeStartX = start[0] - center[0];
+    const relativeStartZ = start[2] - center[2];
     // kvadrat hipotenuze med metkom in centrom
-    const distanceFromCenter = Math.hypot(offsetX, offsetZ);
+    const distanceFromCenter = Math.hypot(relativeStartX, relativeStartZ);
     if (distanceFromCenter <= radius) {
         return 0; 
     }
@@ -90,18 +90,24 @@ function firstCylinderHit(start: vec3, end: vec3, center: vec3, radius: number):
     const dx = end[0] - start[0];
     const dz = end[2] - start[2];
 
+    // iscemo resitev t enacbe (relativeStartX + t * dx)^2 + (relativeStartZ + t * dz)^2 = radius^2
+    // pridemo do kvadratne enacbe:
+    // a = dx^2 + dz^2
+    // b = 2 * (relativeStartX * dx + relativeStartZ * dz)
+    // c = relativeStartX^2 + relativeStartZ^2 - radius^2
+
     const a = dx ** 2 + dz ** 2;
-    if (a === 0) {
-        return null;
+    const b = 2 * (relativeStartX * dx + relativeStartZ * dz);
+    const c = relativeStartX ** 2 + relativeStartZ ** 2 - radius ** 2;
+    const D = b ** 2 - 4 * a * c;
+    if (D < 0) {
+        return null; // taka resite t ne obstaja, metek zgresi
     }
-
-    const b = 2 * (offsetX * dx + offsetZ * dz);
-    const c = offsetX ** 2 + offsetZ ** 2 - radius ** 2;
-    const discriminant = b ** 2 - 4 * a * c;
-    if (discriminant < 0) {
-        return null;
+    // za vstop vzamemo manjsega
+    const entry = (-b - Math.sqrt(D)) / (2 * a);
+    if (entry >= 0 && entry <= 1) {
+        return entry;
+    } else {
+        return null; // metek je se predalec ali je sel ze mimo
     }
-
-    const entry = (-b - Math.sqrt(discriminant)) / (2 * a);
-    return entry >= 0 && entry <= 1 ? entry : null;
 }
