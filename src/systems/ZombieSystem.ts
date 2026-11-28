@@ -32,14 +32,8 @@ export function moveZombies(scene: Scene, dt: number) {
 
         const step = Math.min(zombie.moveSpeed * dt, distance - stopDistance) / distance;
 
-        zombieTransform.location = [
-            x + moveX * step,
-            y,
-            z + moveZ * step,
-        ];
-        zombieTransform.rotation = quat.setAxisAngle(
-            quat.create(), [0, 1, 0], -angle
-        );
+        zombieTransform.location = [x + moveX * step, y, z + moveZ * step,];
+        zombieTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], -angle);
     }
 }
 

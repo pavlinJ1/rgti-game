@@ -1,4 +1,4 @@
-import { vec3 } from "gl-matrix";
+import {quat, vec3} from "gl-matrix";
 import type { Scene } from "../Scene.ts";
 import { Bullet } from "../components/Bullet.ts";
 import { Transform, TransformType } from "../components/Transform.ts";
@@ -6,6 +6,7 @@ import { Player } from "../components/Player.ts";
 import { Entity } from "../Entity.ts";
 import { Zombie } from "../components/Zombie.ts";
 import { CylinderHitbox } from "../components/CylinderHitbox.ts";
+import type {Mesh} from "../components/Mesh.js";
 
 export function updateProjectiles(scene: Scene, dt: number) {
     const zombies = scene.getEntitiesByComponent(Zombie);
@@ -57,12 +58,12 @@ export function updateProjectiles(scene: Scene, dt: number) {
     }
 }
 
-export function shoot(scene: Scene) {
+export function shoot(scene: Scene, bulletMesh: Mesh) {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
     const playerTransform = playerEntity.getComponent(Transform);
     const player = playerEntity.getComponent(Player);
     if (!player || !playerTransform) {
-        return;
+        return null;
     }
     const shotDirection = vec3.transformQuat(vec3.create(), [0, 0, 1], playerTransform.rotation,);
     
@@ -70,10 +71,15 @@ export function shoot(scene: Scene) {
     const bulletTransform = new Transform(TransformType.Free);
     bulletTransform.location = vec3.clone(playerTransform.location);
     bulletTransform.location[1] = 1;
+    bulletTransform.rotation = quat.clone(playerTransform.rotation);
+
+    bulletTransform.scale = vec3.fromValues(0.05, 0.05, 0.1);
 
     bullet.addComponent(bulletTransform);
     bullet.addComponent(new Bullet(shotDirection));
+    bullet.addComponent(bulletMesh);
     scene.addEntity(bullet)
+    return bullet;
 }
 
 // funkcija vrne koliko dalec med 2 frami metek zadene hitbox od zombija, ce ga ne zadene vrne null

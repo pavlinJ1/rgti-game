@@ -34,7 +34,7 @@ function _createSkinBuffer(state: RenderState, entity: Entity) {
     });
 }
 
-function _createTransformBuffers(state: RenderState, entity: Entity) {
+export function _createTransformBuffers(state: RenderState, entity: Entity) {
     const transform = entity.getComponent(Transform);
     if (!transform) {
         return;

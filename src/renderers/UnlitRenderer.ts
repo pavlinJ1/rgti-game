@@ -23,7 +23,8 @@ export class UnlitRenderer {
     // entity, and material bind group is set for each material
     // (pipeline). Skin bind group binds skeleton data.
     frameBindGroup: GPUBindGroup;
-    modelBindGroups: Map<Entity, GPUBindGroup> = new Map();
+    modelBindGroups: WeakMap<Entity, GPUBindGroup> = new Map();
+    modelBindGroupLayout: GPUBindGroupLayout;
     materialBindGroups: Map<Material, GPUBindGroup> = new Map();
     skinBindGroups: Map<Entity, GPUBindGroup> = new Map();
 
@@ -62,6 +63,8 @@ export class UnlitRenderer {
                 buffer: { type: 'uniform' }
             }]
         });
+
+        this.modelBindGroupLayout = modelBindGroupLayout;
 
         const materialBindGroupLayout = renderState.device.createBindGroupLayout({
             label: 'UnlitMaterialLayout',
@@ -246,7 +249,8 @@ export class UnlitRenderer {
                         resource: modelBuffer
                     }]
                 });
-                this.modelBindGroups.set(entity, modelBindGroup);
+                //this.modelBindGroups.set(entity, modelBindGroup);
+                this.registerModel(renderState.device, entity);
             }
 
             const mesh = entity.getComponent(Mesh);
@@ -285,6 +289,19 @@ export class UnlitRenderer {
                 }));
             }
         }
+    }
+    registerModel(device: GPUDevice, entity: Entity) {
+        const buffer = entity.getComponent(Transform)?.uniformBuffer;
+        if (!buffer) {
+            return;
+        }
+
+        const bindGroup = device.createBindGroup({
+            layout: this.modelBindGroupLayout,
+            entries: [{ binding: 0, resource: buffer }],
+        });
+
+        this.modelBindGroups.set(entity, bindGroup);
     }
 
     /**
