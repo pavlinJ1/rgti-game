@@ -215,8 +215,8 @@ export class UnlitRenderer {
         // Temporary direction: light rays travel downward.
         // Your Light component doesn't currently store a direction.
         renderState.device.queue.writeBuffer(lightBuffer, 0, new Float32Array([
-            -0.2, -0.4, 0, 0.7,        //x, y, z, light.intensity (default=1.0)
-            light.color[0], light.color[1], light.color[2], 0
+            -0.2, -0.4, 0, 1,        //x, y, z, light.intensity (default=1.0)
+            0.6, 0.7, 1, 0    //R, G, B, 
         ]));
 
         const cameraComponent = camera.getComponent(Camera);
