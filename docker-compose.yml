@@ -1,9 +1,0 @@
-services:
-  web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: rgti-game
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
