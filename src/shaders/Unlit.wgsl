@@ -77,10 +77,16 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
     let albedo = textureSample(baseTexture, textureSampler, input.uv) * color;
     let N = normalize(input.worldNormal);
     let L = normalize(-lighting.directionIntensity.xyz);
-    let diffuse = max(dot(N, L), 0.0) * lighting.directionIntensity.w;
+    let lambertFactor =
+        lighting.color.rgb *
+        max(dot(N, L), 0.0) *
+        lighting.directionIntensity.w;
+    let ambient = 0.3;
+    let ambientColor = vec3f(0.5, 0.8, 1.0);
+    let ambientFactor = ambient * ambientColor;
 
     return vec4f(
-        albedo.rgb * (vec3f(0.1) + lighting.color.rgb * diffuse),
+        albedo.rgb * (lambertFactor + ambientFactor),
         albedo.a
     );
 }

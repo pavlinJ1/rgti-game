@@ -71,9 +71,14 @@ lightEntity.addComponent(new Transform(TransformType.Free));
 lightEntity.addComponent(new Light(LightType.Directional)); //iz light.ts
 scene.addEntity(lightEntity);
 
-const light2 = new Light(LightType.Directional);
-light2.intensity = 2.0;
-lightEntity.addComponent(light2);
+//const light2Entity = new Entity();
+//light2Entity.name = "DirectionalLight2";
+//light2Entity.addComponent(new Transform(TransformType.Free))
+
+//const light2 = new Light(LightType.Directional);
+//light2.intensity = 2.0;
+//lightEntity.addComponent(light2);
+//scene.addEntity(light2Entity);
 
 if (cameraTransform) {
     cameraTransform.transformType = TransformType.LookAt;

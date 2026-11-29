@@ -7,7 +7,7 @@ import type { Entity } from "../Entity.ts";
 import type { RenderState } from "../RenderState.ts";
 import type { Scene } from "../Scene.ts";
 import shaderCode from "../shaders/Unlit.wgsl?raw";
-import { Light } from "../components/Light.ts";
+import { Light, LightType } from "../components/Light.ts";
 
 /**
  * A simple renderer that uses an unlit shader (Unlit.wgsl)
