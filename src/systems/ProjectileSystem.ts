@@ -49,6 +49,10 @@ export function updateProjectiles(scene: Scene, dt: number) {
 
         if (hitZombie) {
             hitZombie.health -= bullet.damage;
+            if (hitZombie.isStunned) {
+                hitZombie.unStun();
+            }
+            hitZombie.stun();
             console.log("Zombie health:", hitZombie.health);
             scene.removeEntity(bulletEntity);
             continue;
