@@ -44,6 +44,11 @@ export function moveZombies(scene: Scene, dt: number) {
 }
 
 export function updateZombies(scene: Scene, dt: number) {
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const player = playerEntity.getComponent(Player);
+    if (!player) {
+        return;
+    }
     for (const zombieEntity of scene.getEntitiesByComponent(Zombie)) {
         const zombie = zombieEntity.getComponent(Zombie);
         if (!zombie) {
@@ -57,6 +62,7 @@ export function updateZombies(scene: Scene, dt: number) {
         }
         if (zombie.health <= 0) {
             scene.removeEntity(zombieEntity);
+            player.score += 100;
         }
     }
 }
@@ -84,7 +90,6 @@ export function zombieAttack(scene: Scene, dt: number) {
             if (zombie.attackDuration <= 0) {
                 if (distanceToPlayer <= zombie.attackRange) {
                     player.health -= zombie.damage;
-                    console.log(`Player health: ${player.health}`);
                 }
                 zombie.coolingDown = true;
             }

@@ -20,10 +20,23 @@
         padding: 0;
         display: block;
       }
+
+      #hud {
+          position: fixed;
+          top: 16px;
+          left: 16px;
+          padding: 10px 14px;
+          background: rgba(0, 0, 0, 0.75);
+          color: white;
+          font: 16px/1.5 system-ui, sans-serif;
+          white-space: pre-line;
+          pointer-events: none;
+      }
     </style>
   </head>
   <body>
     <canvas id="canvas"></canvas>
+    <div id="hud"></div>
     <script type="importmap">
       {
         "imports": {

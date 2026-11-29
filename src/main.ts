@@ -11,7 +11,7 @@ import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import {movePlayer, updateCamera, aimPlayer, checkPlayerHealth} from "./systems/PlayerSystem.ts";
+import {movePlayer, updateCamera, aimPlayer, checkGameOver} from "./systems/PlayerSystem.ts";
 import {updateZombies, moveZombies, zombieAttack} from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
@@ -21,6 +21,8 @@ import {createCube} from "./Utils.js";
 import {vec3} from "gl-matrix";
 import {Mesh} from "./components/Mesh.js";
 import {resolvePlayerCollision} from "./systems/CollisionSystem.js";
+import {createZombie, waveSpawning} from "./systems/ZombieSpawnSystem.js";
+import {Wave} from "./data/Wave.js";
 
 // ------ Create sample scene ------ //
 
@@ -102,12 +104,8 @@ const zombieScene = await zombieParser.parseScene(0);
 console.log(zombieScene);
 
 const zombie = zombieScene?.getEntityByName("Icosphere");
-const zombieTransform = zombie?.getComponent(Transform);
 
-if (zombie && zombieTransform) {
-    zombieTransform.location = [5, 1, 3];
-    zombie.addComponent(new Zombie());
-    zombie.addComponent(new CylinderHitbox(0.5));
+if (zombie) {
     scene.addEntity(zombie);
 }
 
@@ -146,6 +144,9 @@ createBuffers(renderState, scene);
 await prepareRendering(renderState, scene);
 
 // ------ Pripravimo mesh za bullet (zacasno) ------ //
+
+const zombieMesh = zombie?.getComponent(Mesh);
+scene.removeEntity(zombie!);
 
 const bulletMesh = cube.getComponent(Mesh)!;
 scene.removeEntity(cube);
@@ -210,9 +211,42 @@ canvas.addEventListener('pointerdown', (event) => {
     }
 });
 
+// ------ HUD ------ //
+const hud = document.getElementById("hud");
+
+function updateHud() {
+    if (!hud || !scene) {
+        return;
+    }
+
+    const player = scene.getEntitiesByComponent(Player)[0]?.getComponent(Player);
+    if (!player) {
+        return;
+    }
+    const health = Math.max(0, player.health);
+    const score = player.score;
+    const waveNumber = wave.number;
+    const remaining = scene.getEntitiesByComponent(Zombie).length + wave.remainingToSpawn;
+
+    hud.textContent = `HP: ${health}\n Score: ${score}\nWave: ${wave.number}\nZombies remaining: ${remaining}`;
+}
+
+function gameOverHud() {
+    if (!hud || !scene) {
+        return;
+    }
+    const player = scene.getEntitiesByComponent(Player)[0]?.getComponent(Player);
+    if (!player) {
+        return;
+    }
+    const score = player.score;
+    hud.textContent = `GAME OVER\nFinal Score: ${score}\nRefresh the page to play again.`;
+}
+
 // ------ Start game loop ------ //
 
 let lastTime = performance.now();
+const wave = new Wave();
 function update(timestamp: number) {
     if (!scene) {
         return;
@@ -236,8 +270,10 @@ function update(timestamp: number) {
         }
         hasShot = false;
     }
-    checkPlayerHealth(scene);
     updateZombies(scene, dt);
+    if (zombieMesh) {
+        waveSpawning(scene, renderState, zombieMesh, wave, dt);
+    }
     moveZombies(scene, dt);
     zombieAttack(scene, dt);
     updateProjectiles(scene, dt);
@@ -247,7 +283,11 @@ function update(timestamp: number) {
     updateBuffers(renderState, scene);
 
     render(renderState, scene);
-
+    updateHud();
+    if (checkGameOver(scene)) {
+        gameOverHud();
+        return;
+    }
     requestAnimationFrame(update);
 }
 
