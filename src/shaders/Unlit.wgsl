@@ -150,7 +150,7 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
     }
 
     //ambientna luc
-    let ambient = 0.1;
+    let ambient = 0.3;
     let ambientColor = vec3f(0.5, 0.8, 1.0);
     let ambientFactor = ambient * ambientColor;
 
