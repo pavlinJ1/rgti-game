@@ -43,11 +43,17 @@ export function moveZombies(scene: Scene, dt: number) {
     }
 }
 
-export function checkZombieHealth(scene: Scene) {
+export function updateZombies(scene: Scene, dt: number) {
     for (const zombieEntity of scene.getEntitiesByComponent(Zombie)) {
         const zombie = zombieEntity.getComponent(Zombie);
         if (!zombie) {
             continue;
+        }
+        if (zombie.isStunned) {
+            zombie.stunnedTime -= dt;
+            if (zombie.stunnedTime <= 0) {
+                zombie.unStun();
+            }
         }
         if (zombie.health <= 0) {
             scene.removeEntity(zombieEntity);

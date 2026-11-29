@@ -12,7 +12,7 @@ import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
 import {movePlayer, updateCamera, aimPlayer, checkPlayerHealth} from "./systems/PlayerSystem.ts";
-import {checkZombieHealth, moveZombies, zombieAttack} from "./systems/ZombieSystem.ts";
+import {updateZombies, moveZombies, zombieAttack} from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
 import { Light, LightType } from "./components/Light.ts";
@@ -237,7 +237,7 @@ function update(timestamp: number) {
         hasShot = false;
     }
     checkPlayerHealth(scene);
-    checkZombieHealth(scene);
+    updateZombies(scene, dt);
     moveZombies(scene, dt);
     zombieAttack(scene, dt);
     updateProjectiles(scene, dt);
