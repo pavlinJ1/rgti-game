@@ -7,7 +7,7 @@ export class Bullet implements Component {
         this.directionalVelocity = vec3.scale(vec3.create(), n, this.velocity);
     }
 
-    public velocity = 30;
+    public velocity = 50;
     public damage = 25;
     public lifetime = 1;
     public directionalVelocity: vec3;

@@ -3,10 +3,11 @@ import { Player } from "../components/Player.ts";
 import { Transform } from "../components/Transform.ts";
 import { Zombie } from "../components/Zombie.ts";
 import { quat } from "gl-matrix";
+import {isPositionBlocked} from "./CollisionSystem.js";
 
 export function moveZombies(scene: Scene, dt: number) {
-    const player = scene.getEntitiesByComponent(Player)[0];
-    const playerTransform = player.getComponent(Transform);
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const playerTransform = playerEntity.getComponent(Transform);
     if (!playerTransform) {
         return;
     }
@@ -32,14 +33,13 @@ export function moveZombies(scene: Scene, dt: number) {
 
         const step = Math.min(zombie.moveSpeed * dt, distance - stopDistance) / distance;
 
-        zombieTransform.location = [
-            x + moveX * step,
-            y,
-            z + moveZ * step,
-        ];
-        zombieTransform.rotation = quat.setAxisAngle(
-            quat.create(), [0, 1, 0], -angle
-        );
+        const nextX = x + moveX * step;
+        const nextZ = z + moveZ * step;
+
+        if (!zombie.attacking && !isPositionBlocked(scene, zombieEntity, nextX, nextZ)) {
+            zombieTransform.location = [nextX, y, nextZ];
+        }
+        zombieTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], -angle);
     }
 }
 
@@ -51,6 +51,47 @@ export function checkZombieHealth(scene: Scene) {
         }
         if (zombie.health <= 0) {
             scene.removeEntity(zombieEntity);
+        }
+    }
+}
+
+export function zombieAttack(scene: Scene, dt: number) {
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const playerTransform = playerEntity.getComponent(Transform);
+    const player = playerEntity.getComponent(Player);
+    if (!playerTransform || !player) {
+        return;
+    }
+    const [playerX, playerY, playerZ] = playerTransform.location;
+
+    for (const zombieEntity of scene.getEntitiesByComponent(Zombie)) {
+        const zombie = zombieEntity.getComponent(Zombie);
+        const zombieTransform = zombieEntity.getComponent(Transform);
+        if (!zombie || !zombieTransform) {
+            continue;
+        }
+        const [zombieX, zombieY, zombieZ] = zombieTransform.location;
+        let distanceToPlayer = Math.hypot(playerX - zombieX, playerZ - zombieZ);
+
+        if (zombie.attacking && !zombie.coolingDown) {
+            zombie.attackDuration -= dt;
+            if (zombie.attackDuration <= 0) {
+                if (distanceToPlayer <= zombie.attackRange) {
+                    player.health -= zombie.damage;
+                    console.log(`Player health: ${player.health}`);
+                }
+                zombie.coolingDown = true;
+            }
+        } else {
+            if (distanceToPlayer <= zombie.attackRange) {
+                zombie.attacking = true;
+            }
+            if (zombie.coolingDown) {
+                zombie.attackCooldown -= dt;
+                if (zombie.attackCooldown <= 0) {
+                    zombie.resetAttack();
+                }
+            }
         }
     }
 }

@@ -4,19 +4,23 @@ import { prepareRendering } from "./systems/PrepareRenderSystem.ts";
 import { render } from "./systems/RenderSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
 import { animate as animateScene} from "./systems/AnimationSystem.ts";
-import { createBuffers } from "./systems/BufferInitSystem.ts";
+import { createBuffers, _createTransformBuffers } from "./systems/BufferInitSystem.ts";
 import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { Camera } from "./components/Camera.ts";
 import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import { movePlayer, updateCamera, aimPlayer } from "./systems/PlayerSystem.ts";
-import { checkZombieHealth, moveZombies } from "./systems/ZombieSystem.ts";
+import {movePlayer, updateCamera, aimPlayer, checkPlayerHealth} from "./systems/PlayerSystem.ts";
+import {checkZombieHealth, moveZombies, zombieAttack} from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
 import { Light, LightType } from "./components/Light.ts";
 import { Entity } from "./Entity.ts";
+import {createCube} from "./Utils.js";
+import {vec3} from "gl-matrix";
+import {Mesh} from "./components/Mesh.js";
+import {resolvePlayerCollision} from "./systems/CollisionSystem.js";
 
 // ------ Create sample scene ------ //
 
@@ -48,6 +52,7 @@ if (!scene) {
 console.log(scene);
 const player = scene.getEntityByName('Okostje');
 player?.addComponent(new Player());
+player?.addComponent(new CylinderHitbox(0.5));
 
 const playerTransform = player?.getComponent(Transform);
 if (playerTransform) {
@@ -102,10 +107,12 @@ const zombieTransform = zombie?.getComponent(Transform);
 if (zombie && zombieTransform) {
     zombieTransform.location = [5, 1, 3];
     zombie.addComponent(new Zombie());
-    zombie.addComponent(new CylinderHitbox(1));
+    zombie.addComponent(new CylinderHitbox(0.5));
     scene.addEntity(zombie);
 }
 
+const cube = await createCube();
+scene.addEntity(cube);
 
 // ------ Initalize GPU/Rendering specific interfaces ------ //
 
@@ -137,6 +144,11 @@ createBuffers(renderState, scene);
 // ------ Prepare pipelines ------ //
 
 await prepareRendering(renderState, scene);
+
+// ------ Pripravimo mesh za bullet (zacasno) ------ //
+
+const bulletMesh = cube.getComponent(Mesh)!;
+scene.removeEntity(cube);
 
 
 // ------ Events ------ //
@@ -211,16 +223,23 @@ function update(timestamp: number) {
 
     animateScene(scene, dt);
     movePlayer(scene, pressedKeys, dt);
+    resolvePlayerCollision(scene);
     updateCamera(scene);
     if (pointer && canvas) {
         aimPlayer(scene, canvas, pointer);
     }
     if (hasShot) {
-        shoot(scene);
+        const bullet = shoot(scene, bulletMesh);
+        if (bullet) {
+            _createTransformBuffers(renderState, bullet);
+            renderState.unlitRenderer?.registerModel(renderState.device, bullet);
+        }
         hasShot = false;
     }
+    checkPlayerHealth(scene);
     checkZombieHealth(scene);
     moveZombies(scene, dt);
+    zombieAttack(scene, dt);
     updateProjectiles(scene, dt);
 
     computeTransforms(scene);

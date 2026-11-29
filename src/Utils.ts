@@ -42,7 +42,7 @@ export async function createCube() {
     ]);
     
     const texture = await createTempTexture([1, 1, 1, 1]);
-    const material = new BasicMaterial(texture, vec4.fromValues(0.5, 1, 0, 1));
+    const material = new BasicMaterial(texture, vec4.fromValues(0.5, 0.5, 0, 1));
 
     const cube = new Entity();
     const mesh = new Mesh();
