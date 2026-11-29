@@ -17,7 +17,8 @@ struct SkinnedVertexInput {
 struct VertexOutput {
    @builtin(position) position: vec4f, 
    @location(0) uv: vec2f,
-   @location(1) worldNormal: vec3f,     //the value that vertex shader will pass to fragment shader
+   @location(1) viewNormal: vec3f,
+   @location(2) viewPosition: vec3f,
 }
 
 struct Camera {
@@ -46,13 +47,16 @@ struct Lighting {
 
 @vertex
 fn vertex(input:VertexInput) -> VertexOutput {
-    let position = camera.projection * camera.view * model.matrix * vec4f(input.position, 1.0);
+    let worldPosition = model.matrix * vec4f(input.position, 1.0);
+    let viewPosition = camera.view * worldPosition;
 
     var output: VertexOutput;
-    output.position = position;
+    output.position = camera.projection * viewPosition;  //rabimo camera position za specular light
     output.uv = input.uv;
-    output.worldNormal =
-        normalize((model.normalMatrix * vec4f(input.normal, 0.0)).xyz);
+    output.viewNormal = normalize(
+        (camera.view * model.normalMatrix * vec4f(input.normal, 0.0)).xyz   //kamera + normale + transformacija normal 
+    );
+    output.viewPosition = viewPosition.xyz;
     return output;
 }
 @vertex
@@ -63,30 +67,66 @@ fn vertexSkinned(input: SkinnedVertexInput) -> VertexOutput {
         input.weights.z * jointMatrices[input.joints.z] +
         input.weights.w * jointMatrices[input.joints.w];
 
+    let worldPosition = model.matrix * skin * vec4f(input.position, 1.0);
+    let viewPosition = camera.view * worldPosition;
+
     var output: VertexOutput;
-    output.position = camera.projection * camera.view * model.matrix * skin * vec4f(input.position, 1.0);
+    output.position = camera.projection * viewPosition;
     output.uv = input.uv;
-    output.worldNormal =
-        normalize((model.normalMatrix * skin * vec4f(input.normal, 0.0)).xyz);
+    output.viewNormal = normalize(
+        (camera.view * model.normalMatrix * skin * vec4f(input.normal, 0.0)).xyz
+    );
+    output.viewPosition = viewPosition.xyz;
     return output;
 }
 
-//LAMBER SHADER
+//PHONGOV MODEL
 @fragment
 fn fragment(input: VertexOutput) -> @location(0) vec4f {
+    //lightting.directionIntesity: .xyz: smer, .w: intenziteta
+    //albedo: .rgb: barve materiala, .a:opacity
+
     let albedo = textureSample(baseTexture, textureSampler, input.uv) * color;
-    let N = normalize(input.worldNormal);
-    let L = normalize(-lighting.directionIntensity.xyz);
-    let lambertFactor =
-        lighting.color.rgb *
-        max(dot(N, L), 0.0) *
-        lighting.directionIntensity.w;
-    let ambient = 0.3;
+    let N = normalize(input.viewNormal);   //normale
+    let L = normalize(     
+        (camera.view * vec4f(-lighting.directionIntensity.xyz, 0.0)).xyz   
+    );
+    let V = normalize(-input.viewPosition);
+    let normalLight = max(dot(N, L), 0.0);
+    //dot(N, L) - kako je povrsina obrnjena glede na vir svetlobe
+
+    //DIFUZNA SVETLOBA - kot prej
+    //upostevamo kot med normalo in lucjo, ne glede na smer pogleda
+    let diffuseFactor =
+        lighting.color.rgb * normalLight * lighting.directionIntensity.w; 
+
+
+    //odbita svetloba: upostevamo tudi smer pogleda      
+    let reflectedLight = reflect(-L, N);  //wgsl funkcija za odboj; 
+    //L kaze iz povrsine proti luci, N je normala od povrsine
+
+    let shininess = 32.0;   //shininess in specular strength trenutno za vse materiale
+    let specularStrength = 0.35;
+    let specularAmount = select(
+        0.0,
+        pow(max(dot(reflectedLight, V), 0.0), shininess),
+        normalLight > 0.0
+    );
+
+    //PHONG
+    let specularFactor =
+        lighting.color.rgb * specularAmount * specularStrength * lighting.directionIntensity.w; 
+        //.w: zadnja komponenta (light intensity)
+
+
+    //ambient - konst. svetloba okolice, jo pristejemo k specular in diffuse
+    let ambient = 0.1;
     let ambientColor = vec3f(0.5, 0.8, 1.0);
     let ambientFactor = ambient * ambientColor;
 
+    //koncna slika: spremembe barv * (difuzna + ambienta svetloba ) + specular
     return vec4f(
-        albedo.rgb * (lambertFactor + ambientFactor),
-        albedo.a
+        albedo.rgb * (diffuseFactor + ambientFactor) + specularFactor,
+        albedo.a  //zadnja komponenta (opacity) se ne spremeni
     );
 }
