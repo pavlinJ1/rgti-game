@@ -73,8 +73,35 @@ const cameraTransform = cameraEntity?.getComponent(Transform);
 const lightEntity = new Entity;
 lightEntity.name = "DirectionalLight"; //usmerjena (ni tocka oz spot)
 lightEntity.addComponent(new Transform(TransformType.Free));
-lightEntity.addComponent(new Light(LightType.Directional)); //iz light.ts
+
+const directionalLight = new Light(LightType.Directional);
+directionalLight.color = vec3.fromValues(0.3, 0.7, 1.0);
+directionalLight.intensity = 10.0;
+lightEntity.addComponent(directionalLight);
 scene.addEntity(lightEntity);
+
+//spreminjanje lastnosti luci "tocka", ki se importa iz gltf 
+const importedLight = scene.getEntityByName("Točka")?.getComponent(Light);
+if (importedLight) {
+    importedLight.intensity = 1.0;
+    importedLight.color = vec3.fromValues(1.0, 1.0, 1.0);
+}
+
+//nova luc:
+const pointLightEntity = new Entity();
+pointLightEntity.name = "PointLight";
+
+const pointLightTransform = new Transform(TransformType.Free);
+pointLightTransform.location = [-3, 2.5, -7];
+pointLightEntity.addComponent(pointLightTransform);
+
+const pointLight = new Light(LightType.Point);
+pointLight.color = vec3.fromValues(0.2, 0.7, 1.0);
+pointLight.intensity = 5.0;
+pointLight.range = 8.0;
+pointLightEntity.addComponent(pointLight);
+
+scene.addEntity(pointLightEntity);
 
 //const light2Entity = new Entity();
 //light2Entity.name = "DirectionalLight2";

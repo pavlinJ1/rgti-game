@@ -16,6 +16,9 @@ import { Light, LightType } from "../components/Light.ts";
 export class UnlitRenderer {
     pipeline: GPURenderPipeline;        // for objects without skeleton
     skinnedPipeline: GPURenderPipeline; // for objects with skeleton
+    private device: GPUDevice;
+    private lightBuffer: GPUBuffer;
+    private lightEntities: Entity[];
 
     // Bind groups are constructed based on the level of change
     // during the render pass execution: frame bind group is set
@@ -39,6 +42,9 @@ export class UnlitRenderer {
             throw Error("No camera provided to Unlit Renderer!");
         }
 
+        this.device = renderState.device;
+        this.lightEntities = scene.getEntitiesByComponent(Light);
+
         // Bind Group Layouts
 
         const cameraBindGroupLayout = renderState.device.createBindGroupLayout({
@@ -49,9 +55,9 @@ export class UnlitRenderer {
                 buffer: { type: 'uniform' }
             },
             {
-            binding: 1,
-            visibility: GPUShaderStage.FRAGMENT,        //osvetljevanje v fragmentih
-            buffer: { type: 'uniform' }
+                binding: 1,
+                visibility: GPUShaderStage.FRAGMENT,
+                buffer: { type: 'read-only-storage' }
             }]
         });
 
@@ -201,26 +207,11 @@ export class UnlitRenderer {
         });
 
         // Bind Groups
-        const lightEntity = scene.getEntitiesByComponent(Light)[0];
-        const light = lightEntity?.getComponent(Light);
-
-        if (!light) {
-            throw Error("No light found in scene!");
-        }
-
-        
-        const lightBuffer = renderState.device.createBuffer({
-            label: 'DirectionalLightUniform',
-            size: 32, // two vec4f values
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+        this.lightBuffer = renderState.device.createBuffer({
+            label: 'SceneLightsStorage',
+            size: 16 + this.lightEntities.length * 48,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
         });
-
-        // Temporary direction: light rays travel downward.
-        // Your Light component doesn't currently store a direction.
-        renderState.device.queue.writeBuffer(lightBuffer, 0, new Float32Array([
-            -0.2, -0.4, 0, 1,        //x, y, z, light.intensity (default=1.0)
-            0.6, 0.7, 1, 0    //R, G, B, 
-        ]));
 
         const cameraComponent = camera.getComponent(Camera);
         if (!cameraComponent || !cameraComponent.cameraBuffer) {
@@ -234,7 +225,7 @@ export class UnlitRenderer {
             },
             {
                 binding: 1,
-                resource: lightBuffer
+                resource: this.lightBuffer
             }]
         });
 
@@ -310,6 +301,7 @@ export class UnlitRenderer {
      * @param scene the scene to render
      */
     render(pass: GPURenderPassEncoder, scene: Scene) {
+        this.updateLightBuffer();
         pass.setBindGroup(0, this.frameBindGroup);
         for (const entity of scene.entities) {
             const mesh = entity.getComponent(Mesh);
@@ -354,5 +346,56 @@ export class UnlitRenderer {
                 pass.drawIndexed(primitive.indices.length);
             }
         }
+    }
+
+    private updateLightBuffer() {
+        const values = new Float32Array(4 + this.lightEntities.length * 12);
+        const header = new Uint32Array(values.buffer);
+        header[0] = this.lightEntities.length;
+
+        for (let i = 0; i < this.lightEntities.length; i++) {
+            const entity = this.lightEntities[i];
+            const light = entity.getComponent(Light);
+            const transform = entity.getComponent(Transform);
+            if (!light || !transform) {
+                throw Error(`Light entity "${entity.name ?? i}" requires Light and Transform components.`);
+            }
+            if (light.type !== LightType.Point && light.type !== LightType.Directional) {
+                throw Error(`Light type "${light.type}" is not supported by this renderer.`);
+            }
+
+            const offset = 4 + i * 12;
+            const worldMatrix = transform.worldMatrix;
+
+            if (light.type === LightType.Point) {
+                values[offset] = worldMatrix[12];
+                values[offset + 1] = worldMatrix[13];
+                values[offset + 2] = worldMatrix[14];
+                values[offset + 3] = 0;
+            } else {
+                let directionX = -worldMatrix[8];
+                let directionY = -worldMatrix[9];
+                let directionZ = -worldMatrix[10];
+                const directionLength = Math.hypot(directionX, directionY, directionZ);
+                if (directionLength === 0) {
+                    throw Error(`Directional light "${entity.name ?? i}" has no valid direction.`);
+                }
+                directionX /= directionLength;
+                directionY /= directionLength;
+                directionZ /= directionLength;
+                values[offset] = directionX;
+                values[offset + 1] = directionY;
+                values[offset + 2] = directionZ;
+                values[offset + 3] = 1;
+            }
+
+            values[offset + 4] = light.color[0];
+            values[offset + 5] = light.color[1];
+            values[offset + 6] = light.color[2];
+            values[offset + 7] = light.intensity;
+            values[offset + 8] = Number.isFinite(light.range) ? light.range : 0;
+        }
+
+        this.device.queue.writeBuffer(this.lightBuffer, 0, values);
     }
 }

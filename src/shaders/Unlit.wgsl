@@ -30,13 +30,19 @@ struct Model {
     matrix: mat4x4f,
     normalMatrix: mat4x4f,  //matrika normal - za shaderje
 }
-struct Lighting {
-    directionIntensity: vec4f,
-    color: vec4f,
+struct LightData {
+    positionType: vec4f,
+    colorIntensity: vec4f,
+    parameters: vec4f,
+}
+
+struct SceneLighting {
+    header: vec4u,    //spravi vse luci v sceni
+    lights: array<LightData>,
 }
 
 
-@group(0) @binding(1) var<uniform> lighting: Lighting;
+@group(0) @binding(1) var<storage, read> lighting: SceneLighting;
 
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(1) @binding(0) var<uniform> model: Model;
@@ -88,45 +94,68 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
 
     let albedo = textureSample(baseTexture, textureSampler, input.uv) * color;
     let N = normalize(input.viewNormal);   //normale
-    let L = normalize(     
-        (camera.view * vec4f(-lighting.directionIntensity.xyz, 0.0)).xyz   
-    );
     let V = normalize(-input.viewPosition);
-    let normalLight = max(dot(N, L), 0.0);
-    //dot(N, L) - kako je povrsina obrnjena glede na vir svetlobe
 
-    //DIFUZNA SVETLOBA - kot prej
-    //upostevamo kot med normalo in lucjo, ne glede na smer pogleda
-    let diffuseFactor =
-        lighting.color.rgb * normalLight * lighting.directionIntensity.w; 
-
-
-    //odbita svetloba: upostevamo tudi smer pogleda      
-    let reflectedLight = reflect(-L, N);  //wgsl funkcija za odboj; 
-    //L kaze iz povrsine proti luci, N je normala od povrsine
-
-    let shininess = 32.0;   //shininess in specular strength trenutno za vse materiale
+    var diffuseFactor = vec3f(0.0);
+    var specularFactor = vec3f(0.0);
+    let shininess = 32.0;
     let specularStrength = 0.35;
-    let specularAmount = select(
-        0.0,
-        pow(max(dot(reflectedLight, V), 0.0), shininess),
-        normalLight > 0.0
-    );
 
-    //PHONG
-    let specularFactor =
-        lighting.color.rgb * specularAmount * specularStrength * lighting.directionIntensity.w; 
-        //.w: zadnja komponenta (light intensity)
+    //za vse luci v sceni, lighting.header.x spravlja count luci
+    for (var i = 0u; i < lighting.header.x; i += 1u) {
+        let light = lighting.lights[i];
+        var L = vec3f(0.0);
+        var attenuation = 1.0;
 
+        // POMEMBNO: A type value below 0.5 marks a point light.
+        if (light.positionType.w < 0.5) {
+            // Transform its world-space position into view space, then point from the surface to it.
+            let lightPositionView =
+                (camera.view * vec4f(light.positionType.xyz, 1.0)).xyz;
+            let toLight = lightPositionView - input.viewPosition;
+            let distanceToLight = length(toLight);
 
-    //ambient - konst. svetloba okolice, jo pristejemo k specular in diffuse
+            //skip point lights outside their configured range
+            if (light.parameters.x > 0.0 && distanceToLight > light.parameters.x) {
+                continue;
+            }
+
+            //normalize the direction and reduce contribution with distance
+            L = toLight / max(distanceToLight, 0.0001);
+            attenuation = 1.0 / (1.0 + distanceToLight * distanceToLight);
+        } else {
+            //OSTALE SO DIRECTIONAL
+            // Directional lights store the direction their rays travel; negate it to get surface-to-light.
+            L = normalize(
+                (camera.view * vec4f(-light.positionType.xyz, 0.0)).xyz
+            );
+        }
+
+        //Lambert diffuse: surfaces facing the light receive more illumination.
+        let normalLight = max(dot(N, L), 0.0);
+        diffuseFactor +=
+            light.colorIntensity.rgb * normalLight *
+            light.colorIntensity.w * attenuation;
+
+        //Phong specular: brighten the surface when reflected light points toward the viewer.
+        let reflectedLight = reflect(-L, N);
+        let specularAmount = select(
+            0.0,
+            pow(max(dot(reflectedLight, V), 0.0), shininess),
+            normalLight > 0.0
+        );
+        specularFactor +=
+            light.colorIntensity.rgb * specularAmount * specularStrength *
+            light.colorIntensity.w * attenuation;
+    }
+
+    //ambientna luc
     let ambient = 0.1;
     let ambientColor = vec3f(0.5, 0.8, 1.0);
     let ambientFactor = ambient * ambientColor;
 
-    //koncna slika: spremembe barv * (difuzna + ambienta svetloba ) + specular
     return vec4f(
         albedo.rgb * (diffuseFactor + ambientFactor) + specularFactor,
-        albedo.a  //zadnja komponenta (opacity) se ne spremeni
+        albedo.a
     );
 }

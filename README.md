@@ -9,7 +9,8 @@ Ogrodje privzeto podpira datoteke formata [glTF](https://registry.khronos.org/gl
 * materialov z eno teksturo razpršitve (_diffuse texture_),
 * animacij transformacij,
 * osnovne okostitve (_skinning_),
-* kamer.
+* kamer,
+* točkastih in usmerjenih luči.
 
 Podatki oglišč, ki se naložijo, so:
 * položaji,
