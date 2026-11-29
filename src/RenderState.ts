@@ -15,6 +15,7 @@ export interface RenderTexture {
  */
 export class RenderState {
     device: GPUDevice;
+    readonly sampleCount = 4;
 
     // Canvas
     
@@ -24,6 +25,7 @@ export class RenderState {
 
     // Textures
 
+    sceneColorTexture: RenderTexture;
     sceneDepthTexture: RenderTexture;
     imageTextures: Map<ImageBitmap, RenderTexture> = new Map();
     // NOTE: Only a single default sampler is used!
@@ -55,10 +57,23 @@ export class RenderState {
 
         // Initialize textures
 
+        const sceneColorTexture = this.device.createTexture({
+            label: 'sceneColorTexture',
+            format: this.canvasFormat,
+            size: [this.canvas.width, this.canvas.height],
+            sampleCount: this.sampleCount,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT
+        });
+        this.sceneColorTexture = {
+            texture: sceneColorTexture,
+            view: sceneColorTexture.createView()
+        };
+
         const sceneDepthTexture = this.device.createTexture({
             label: 'sceneDepthTexture',
             format: 'depth24plus',
             size: [this.canvas.width, this.canvas.height],
+            sampleCount: this.sampleCount,
             usage: GPUTextureUsage.RENDER_ATTACHMENT
         });
         const sceneDepthTextureview = sceneDepthTexture.createView();
@@ -112,12 +127,23 @@ export class RenderState {
      * @param height Canvas height
      */
     updateRenderTextureSizes(width: number, height: number) {
+        this.sceneColorTexture.texture.destroy();
         this.sceneDepthTexture.texture.destroy();
+
+        this.sceneColorTexture.texture = this.device.createTexture({
+            label: 'sceneColorTexture',
+            format: this.canvasFormat,
+            size: [width, height],
+            sampleCount: this.sampleCount,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT
+        });
+        this.sceneColorTexture.view = this.sceneColorTexture.texture.createView();
 
         this.sceneDepthTexture.texture = this.device.createTexture({
             label: 'sceneDepthTexture',
             format: 'depth24plus',
             size: [width, height],
+            sampleCount: this.sampleCount,
             usage: GPUTextureUsage.RENDER_ATTACHMENT
         });
         this.sceneDepthTexture.view = this.sceneDepthTexture.texture.createView();

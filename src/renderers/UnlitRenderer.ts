@@ -170,6 +170,9 @@ export class UnlitRenderer {
                 module: shaderModule,
                 targets: [{ format: outputTextureFormat }]
             },
+            multisample: {
+                count: renderState.sampleCount
+            },
             depthStencil: {
                 format: depthTextureFormat,
                 depthWriteEnabled: true,
@@ -198,6 +201,9 @@ export class UnlitRenderer {
             fragment: {
                 module: shaderModule,
                 targets: [{ format: outputTextureFormat }]
+            },
+            multisample: {
+                count: renderState.sampleCount
             },
             depthStencil: {
                 format: depthTextureFormat,

@@ -15,9 +15,10 @@ export function render(state: RenderState, scene: Scene) {
 
     const renderPass = commandEncoder.beginRenderPass({
         colorAttachments: [{
-            view: canvasTexture.createView(),
+            view: state.sceneColorTexture.view,
+            resolveTarget: canvasTexture.createView(),
             loadOp: 'clear',
-            storeOp: 'store',
+            storeOp: 'discard',
             clearValue: [0.3, 0.6, 0.8, 1.0]
         }],
         depthStencilAttachment: {
