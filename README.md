@@ -118,6 +118,15 @@ npm run dev
 
 Do strežnika dostopamo preko povezave: [http://localhost:3000/](http://localhost:3000/). Če želimo strežnik ustaviti, to storimo v terminalu s kombinacijo tipk `Ctrl + C`.
 
+#### Zagon z Docker Compose
+Če imamo nameščen Docker Compose, lahko razvojni strežnik zaženemo z ukazom:
+
+```bash
+docker compose up
+```
+
+Stran je na voljo na [http://localhost:5173/](http://localhost:5173/). Za ustavitev uporabimo `Ctrl + C`.
+
 `npm run dev` je ukaz, definiran v datoteki `package.json`. Sestavljen je iz dveh delov, ki se izvajata vzporedno:
 - `tsc --watch`, ki skrbi za prevajanje TypeScript kode v JavaScript kodo vsakič, ko se spremeni katera od datotek v imeniku `src` (natančneje v imeniku, ki je naveden pod `compilerOptions -> rootDir` v datoteki `tsconfig.json`).
 - `serve -l 3000 .`, ki zažene strežnik v korenskem imeniku na naslovu localhost in vratih 3000.
