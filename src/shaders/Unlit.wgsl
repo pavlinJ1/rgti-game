@@ -155,7 +155,7 @@ fn fragment(input: VertexOutput) -> @location(0) vec4f {
     let ambientFactor = ambient * ambientColor;
 
     return vec4f(
-        albedo.rgb * (diffuseFactor + ambientFactor) + specularFactor,
-        albedo.a
+    albedo.rgb * (diffuseFactor + ambientFactor) + specularFactor,
+    albedo.a
     );
 }

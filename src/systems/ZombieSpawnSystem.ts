@@ -1,4 +1,4 @@
-import {mat4, type vec3, vec4} from "gl-matrix";
+import { mat4, vec3, vec4, quat } from "gl-matrix";
 import { Entity } from "../Entity.ts";
 import type { Mesh } from "../components/Mesh.ts";
 import { Transform, TransformType } from "../components/Transform.ts";
@@ -6,10 +6,11 @@ import { Zombie } from "../components/Zombie.ts";
 import { CylinderHitbox } from "../components/CylinderHitbox.ts";
 import type {Scene} from "../Scene.js";
 import type {RenderState} from "../RenderState.js";
-import {isPositionBlocked} from "./CollisionSystem.js";
+import { isPositionBlocked } from "./CollisionSystem.js";
 import {_createTransformBuffers} from "./BufferInitSystem.js";
 import type {Wave} from "../data/Wave.js";
-import {Camera} from "../components/Camera.js";
+import { Camera } from "../components/Camera.js";
+import { playAnimation, resetAnimation } from "./AnimationSystem.ts";
 
 const spawnPoints: vec3[] = [
     [-5, 1, -5],
@@ -56,21 +57,31 @@ function isOutsideFov(cameraEntity: Entity, position: vec3, margin: number): boo
     return ndc[0] < -1 - margin || ndc[0] > 1 + margin || ndc[1] < -1 - margin || ndc[1] > 1 + margin;
 }
 
-export function createZombie(mesh: Mesh, position: vec3): Entity {
-    const entity = new Entity();
+export function createZombie(modelScene: Scene) {
+    const model = modelScene.entities.find(entity => !entity.parent);
+    const modelTransform = model?.getComponent(Transform);
+
+    if (!model || !modelTransform) {
+        return
+    }
+
+    const root = new Entity();
     const transform = new Transform(TransformType.Free);
-    transform.location = position;
-    transform.scale = [0.5, 0.5, 0.5];
+    transform.scale = [0.3, 0.3, 0.3];
 
-    entity.addComponent(transform);
-    entity.addComponent(mesh);
-    entity.addComponent(new Zombie());
-    entity.addComponent(new CylinderHitbox(0.5));
+    root.addComponent(transform);
+    root.addComponent(new Zombie());
+    root.addComponent(new CylinderHitbox(0.5));
 
-    return entity;
+    modelTransform.rotation = quat.setAxisAngle(
+        quat.create(), [0, 1, 0], -Math.PI / 2,
+    );
+    model.parent = root;
+
+    return { root, transform, entities: [root, ...modelScene.entities] };
 }
 
-export function waveSpawning(scene: Scene, renderState: RenderState, zombieMesh: Mesh, wave: Wave, dt: number) {
+export function waveSpawning(scene: Scene, zombiePool: ReturnType<typeof createZombie>[], wave: Wave, dt: number) {
     if (wave.remainingToSpawn <= 0) {
         if (scene.getEntitiesByComponent(Zombie).length === 0) {
             wave.nextWave();
@@ -87,17 +98,27 @@ export function waveSpawning(scene: Scene, renderState: RenderState, zombieMesh:
         return;
     }
     const position: vec3 = getRandomSpawnPoint();
+    const zombie = zombiePool.find(instance => !scene.entities.includes(instance!.root));
 
-    const zombie = createZombie(zombieMesh, position);
-
-    if (isPositionBlocked(scene, zombie, position[0], position[2]) || !isOutsideFov(cameraEntity, position, 0.1)) {
+    if (!zombie ||
+        isPositionBlocked(scene, zombie.root, position[0], position[2]) ||
+        !isOutsideFov(cameraEntity, position, 0.1)
+    ) {
         wave.spawnTimer = 0.25;
         return;
     }
 
-    _createTransformBuffers(renderState, zombie);
-    renderState.unlitRenderer?.registerModel(renderState.device, zombie);
-    scene.addEntity(zombie);
+    zombie.transform.location = vec3.clone(position);
+    zombie.transform.location[1] = 0; // Stare krogle so se pojavile na y = 1.
+    quat.identity(zombie.transform.rotation);
+    zombie.root.addComponent(new Zombie()); // Sveže zdravje in stanje napada.
+
+    for (const entity of zombie.entities) {
+        scene.addEntity(entity);
+    }
+
+    resetAnimation(scene, zombie.root, "slower walk");
+    playAnimation(scene, zombie.root, "slower walk");
 
     wave.remainingToSpawn--;
     wave.spawnTimer = wave.spawnInterval;

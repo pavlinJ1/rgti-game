@@ -3,7 +3,7 @@ import { updateBuffers } from "./systems/BufferUpdateSystem.ts";
 import { prepareRendering } from "./systems/PrepareRenderSystem.ts";
 import { render } from "./systems/RenderSystem.ts";
 import { computeTransforms } from "./systems/TransformSystem.ts";
-import { animate as animateScene} from "./systems/AnimationSystem.ts";
+import { animate as animateScene, playAnimation} from "./systems/AnimationSystem.ts";
 import { createBuffers, _createTransformBuffers } from "./systems/BufferInitSystem.ts";
 import { GLTFParser } from "./parsers/GLTFParser.ts";
 import { Camera } from "./components/Camera.ts";
@@ -11,18 +11,18 @@ import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import {movePlayer, updateCamera, aimPlayer, checkGameOver} from "./systems/PlayerSystem.ts";
-import {updateZombies, moveZombies, zombieAttack} from "./systems/ZombieSystem.ts";
+import { movePlayer, updateCamera, aimPlayer, checkGameOver } from "./systems/PlayerSystem.ts";
+import { updateZombies, moveZombies, zombieAttack } from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
 import { Light, LightType } from "./components/Light.ts";
 import { Entity } from "./Entity.ts";
-import {createCube} from "./Utils.js";
-import {vec3} from "gl-matrix";
-import {Mesh} from "./components/Mesh.js";
+import { createCube } from "./Utils.js";
+import { vec3, quat} from "gl-matrix";
+import { Mesh } from "./components/Mesh.js";
 import {resolvePlayerCollision} from "./systems/CollisionSystem.js";
-import {createZombie, waveSpawning} from "./systems/ZombieSpawnSystem.js";
-import {Wave} from "./data/Wave.js";
+import { createZombie, waveSpawning } from "./systems/ZombieSpawnSystem.js";
+import { Wave } from "./data/Wave.js";
 
 // ------ Create sample scene ------ //
 
@@ -77,8 +77,8 @@ lightEntity.name = "DirectionalLight"; //usmerjena (ni tocka oz spot)
 lightEntity.addComponent(new Transform(TransformType.Free));
 
 const directionalLight = new Light(LightType.Directional);
-directionalLight.color = vec3.fromValues(0.3, 0.7, 1.0);
-directionalLight.intensity = 10.0;
+directionalLight.color = vec3.fromValues(1.0, 1.0, 1.0);
+directionalLight.intensity = 1.0;
 lightEntity.addComponent(directionalLight);
 scene.addEntity(lightEntity);
 
@@ -99,7 +99,7 @@ pointLightEntity.addComponent(pointLightTransform);
 
 const pointLight = new Light(LightType.Point);
 pointLight.color = vec3.fromValues(0.2, 0.7, 1.0);
-pointLight.intensity = 5.0;
+pointLight.intensity = 1.0;
 pointLight.range = 8.0;
 pointLightEntity.addComponent(pointLight);
 
@@ -122,19 +122,26 @@ if (cameraTransform) {
 // ------ Scena za zombija (zacasno) ------ //
 
 const zombieParser = new GLTFParser();
-const zombieGltf = await fetch("data/demo_scene.gltf").then((response) =>
+const zombieGltf = await fetch("data/zombie.gltf").then((response) =>
     response.text(),
 );
-await zombieParser.setJson(zombieGltf, "data/");
 
-const zombieScene = await zombieParser.parseScene(0);
-console.log(zombieScene);
+const zombiePool: ReturnType<typeof createZombie>[] = [];
 
-const zombie = zombieScene?.getEntityByName("Icosphere");
+for (let i = 0; i < 8; i++) {
+    const parser = new GLTFParser();
+    await parser.setJson(zombieGltf, "data/");
+    const modelScene = await parser.parseScene(0);
+    if (!modelScene) throw new Error("V zombie.gltf manjka scena 0.");
 
-if (zombie) {
-    scene.addEntity(zombie);
+    const zombie = createZombie(modelScene);
+    zombiePool.push(zombie);
+
+    for (const entity of zombie!.entities) {
+        scene.addEntity(entity);
+    }
 }
+
 
 const cube = await createCube();
 scene.addEntity(cube);
@@ -172,8 +179,9 @@ await prepareRendering(renderState, scene);
 
 // ------ Pripravimo mesh za bullet (zacasno) ------ //
 
-const zombieMesh = zombie?.getComponent(Mesh);
-scene.removeEntity(zombie!);
+for (const zombie of zombiePool) {
+    scene.removeEntityTree(zombie!.root);
+}
 
 const bulletMesh = cube.getComponent(Mesh)!;
 scene.removeEntity(cube);
@@ -298,9 +306,7 @@ function update(timestamp: number) {
         hasShot = false;
     }
     updateZombies(scene, dt);
-    if (zombieMesh) {
-        waveSpawning(scene, renderState, zombieMesh, wave, dt);
-    }
+    waveSpawning(scene, zombiePool, wave, dt);
     moveZombies(scene, dt);
     zombieAttack(scene, dt);
     updateProjectiles(scene, dt);

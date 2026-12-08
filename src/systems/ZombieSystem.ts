@@ -61,7 +61,7 @@ export function updateZombies(scene: Scene, dt: number) {
             }
         }
         if (zombie.health <= 0) {
-            scene.removeEntity(zombieEntity);
+            scene.removeEntityTree(zombieEntity);
             player.score += 100;
         }
     }

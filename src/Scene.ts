@@ -28,6 +28,16 @@ export class Scene {
         }
     }
 
+    removeEntityTree(root: Entity) {
+    const children = this.entities.filter(entity => entity.parent === root);
+
+    for (const child of children) {
+        this.removeEntityTree(child);
+    }
+
+    this.removeEntity(root);
+}
+
     /**
      * Retrieves all entities containing the specific component. Usage: getEntitiesByComponent(Camera).
      * @param componentType The constructor of a specific component, e.g., Camera, Mesh, ...
