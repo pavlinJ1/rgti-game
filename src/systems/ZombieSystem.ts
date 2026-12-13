@@ -36,7 +36,7 @@ export function moveZombies(scene: Scene, dt: number) {
         const nextX = x + moveX * step;
         const nextZ = z + moveZ * step;
 
-        if (!zombie.attacking && !isPositionBlocked(scene, zombieEntity, nextX, nextZ)) {
+        if (!zombie.attacking) {
             zombieTransform.location = [nextX, y, nextZ];
         }
         zombieTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], -angle);

@@ -20,7 +20,7 @@ import { Entity } from "./Entity.ts";
 import { createCube } from "./Utils.js";
 import { vec3, quat} from "gl-matrix";
 import { Mesh } from "./components/Mesh.js";
-import {resolvePlayerCollision} from "./systems/CollisionSystem.js";
+import {resolvePlayerCollision, resolveZombieCollision} from "./systems/CollisionSystem.js";
 import { createZombie, waveSpawning } from "./systems/ZombieSpawnSystem.js";
 import { Wave } from "./data/Wave.js";
 
@@ -293,6 +293,7 @@ function update(timestamp: number) {
     animateScene(scene, dt);
     movePlayer(scene, pressedKeys, dt);
     resolvePlayerCollision(scene);
+    resolveZombieCollision(scene);
     updateCamera(scene);
     if (pointer && canvas) {
         aimPlayer(scene, canvas, pointer);
