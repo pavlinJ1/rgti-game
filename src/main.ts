@@ -11,7 +11,7 @@ import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import { movePlayer, updateCamera, aimPlayer, checkGameOver } from "./systems/PlayerSystem.ts";
+import {movePlayer, updateCamera, aimPlayer, checkGameOver, swapWeapon} from "./systems/PlayerSystem.ts";
 import { updateZombies, moveZombies, zombieAttack } from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
@@ -23,6 +23,7 @@ import { Mesh } from "./components/Mesh.js";
 import {resolvePlayerCollision, resolveZombieCollision} from "./systems/CollisionSystem.js";
 import { createZombie, waveSpawning } from "./systems/ZombieSpawnSystem.js";
 import { Wave } from "./data/Wave.js";
+import {WeaponInventory, WEAPONS} from "./components/WeaponInventory.js";
 
 // ------ Create sample scene ------ //
 
@@ -55,6 +56,13 @@ console.log(scene);
 const player = scene.getEntityByName('Okostje');
 player?.addComponent(new Player());
 player?.addComponent(new CylinderHitbox(0.5));
+player?.addComponent(new WeaponInventory())
+
+const weaponInventory = player?.getComponent(WeaponInventory);
+weaponInventory?.addWeapon("smg");
+weaponInventory?.addWeapon("ar")
+weaponInventory?.addWeapon("sniper")
+
 
 const playerTransform = player?.getComponent(Transform);
 if (playerTransform) {
@@ -216,7 +224,9 @@ window.addEventListener('resize', (_) => resize());
 resize();
 
 const pressedKeys = new Set<string>();
-let hasShot = false;
+let firePressed = false;
+let fireHeld = false;
+let nextShotAt = 0;
 
 let pointer: { x: number; y: number } | null = null;
 
@@ -240,17 +250,35 @@ canvas.addEventListener('pointerleave', () => {
     pointer = null;
 });
 
-canvas.addEventListener('pointerdown', (event) => {
+canvas.addEventListener("pointerdown", (event) => {
     if (event.button === 0) {
-        hasShot = true;
+        firePressed = true;
+        fireHeld = true;
     }
+});
+
+window.addEventListener("pointerup", (event) => {
+    if (event.button === 0) {
+        fireHeld = false;
+    }
+});
+
+window.addEventListener("pointercancel", () => {
+    firePressed = false;
+    fireHeld = false;
+});
+
+window.addEventListener("blur", () => {
+    firePressed = false;
+    fireHeld = false;
 });
 
 // ------ HUD ------ //
 const hud = document.getElementById("hud");
+const weaponHud = document.getElementById("weapon-hud");
 
 function updateHud() {
-    if (!hud || !scene) {
+    if (!hud || !weaponHud || !scene) {
         return;
     }
 
@@ -258,12 +286,27 @@ function updateHud() {
     if (!player) {
         return;
     }
+    const weaponInventory = scene.getEntitiesByComponent(WeaponInventory)[0]?.getComponent(WeaponInventory);
+    if (!weaponInventory) {
+        return;
+    }
+    const ownedWeapons = weaponInventory.getOwnedWeapons();
+    const equipped = weaponInventory.equippedWeapon;
+    const ammo = weaponInventory.getEquippedAmmo();
     const health = Math.max(0, player.health);
     const score = player.score;
     const waveNumber = wave.number;
     const remaining = scene.getEntitiesByComponent(Zombie).length + wave.remainingToSpawn;
 
-    hud.textContent = `HP: ${health}\n Score: ${score}\nWave: ${wave.number}\nZombies remaining: ${remaining}`;
+    hud.textContent = `HP: ${health}\n
+                       Ammo: ${ammo.mag} / ${ammo.reserve}\n 
+                       Score: ${score}\n
+                       Wave: ${waveNumber}\n
+                       Zombies remaining: ${remaining}`;
+
+    weaponHud.textContent = ownedWeapons
+        .map(weapon => weapon === equipped ? `[${weapon.name}]` : weapon.name)
+        .join(" | ");
 }
 
 function gameOverHud() {
@@ -292,19 +335,25 @@ function update(timestamp: number) {
 
     animateScene(scene, dt);
     movePlayer(scene, pressedKeys, dt);
+    swapWeapon(scene, pressedKeys);
     resolvePlayerCollision(scene);
     resolveZombieCollision(scene);
     updateCamera(scene);
     if (pointer && canvas) {
         aimPlayer(scene, canvas, pointer);
     }
-    if (hasShot) {
+    const weapon = weaponInventory?.equippedWeapon;
+    const wantsToShoot = firePressed || (weapon?.fireMode === "auto" && fireHeld);
+
+    firePressed = false;
+
+    if (weapon && wantsToShoot && timestamp >= nextShotAt) {
         const bullet = shoot(scene, bulletMesh);
         if (bullet) {
+            nextShotAt = timestamp + 1000 / weapon.fireRate;
             _createTransformBuffers(renderState, bullet);
             renderState.unlitRenderer?.registerModel(renderState.device, bullet);
         }
-        hasShot = false;
     }
     updateZombies(scene, dt);
     waveSpawning(scene, zombiePool, wave, dt);

@@ -6,6 +6,7 @@ import { quat, vec3, mat4 } from "gl-matrix";
 import { Zombie } from "../components/Zombie.ts";
 import { Entity } from "../Entity.ts";
 import { Bullet } from "../components/Bullet.ts";
+import {WeaponInventory} from "../components/WeaponInventory.js";
 
 export function movePlayer(scene: Scene, pressedKeys: Set<string>, dt: number) {
     const moveX = Number(pressedKeys.has('KeyD')) - Number(pressedKeys.has('KeyA'));
@@ -27,6 +28,11 @@ export function movePlayer(scene: Scene, pressedKeys: Set<string>, dt: number) {
     const step = (player.moveSpeed * dt) / directionLength;
     const [x, y, z] = playerTransform.location;
     playerTransform.location = [x + moveX * step, y, z + moveZ * step];
+
+    const weaponInventory = playerEntity.getComponent(WeaponInventory);
+    if (!weaponInventory) {
+        return;
+    }
 }
 
 export function updateCamera(scene: Scene) {
@@ -64,6 +70,28 @@ export function aimPlayer(scene: Scene, canvas: HTMLCanvasElement, pointer: { x:
 
     const angle = Math.atan2(dx, dz);
     playerTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], angle,);
+}
+
+export function swapWeapon(scene: Scene, pressedKeys: Set<string>) {
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const weaponInventory = playerEntity.getComponent(WeaponInventory);
+    if (!weaponInventory) {
+        return;
+    }
+
+    if (pressedKeys.has("Digit1")) {
+        weaponInventory.equip("pistol");
+    } else if (pressedKeys.has("Digit2")) {
+        weaponInventory.equip("smg");
+    } else if (pressedKeys.has("Digit3")) {
+        weaponInventory.equip("ar");
+    } else if (pressedKeys.has("Digit4")) {
+        weaponInventory.equip("sniper");
+    }
+
+    if (pressedKeys.has("KeyR")) {
+        weaponInventory.reload();
+    }
 }
 
 export function checkGameOver(scene: Scene): boolean {

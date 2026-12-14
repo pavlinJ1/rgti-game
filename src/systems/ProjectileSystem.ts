@@ -7,6 +7,7 @@ import { Entity } from "../Entity.ts";
 import { Zombie } from "../components/Zombie.ts";
 import { CylinderHitbox } from "../components/CylinderHitbox.ts";
 import type {Mesh} from "../components/Mesh.js";
+import {WeaponInventory} from "../components/WeaponInventory.js";
 
 export function updateProjectiles(scene: Scene, dt: number) {
     const zombies = scene.getEntitiesByComponent(Zombie);
@@ -69,18 +70,29 @@ export function shoot(scene: Scene, bulletMesh: Mesh) {
     if (!player || !playerTransform) {
         return null;
     }
-    const shotDirection = vec3.transformQuat(vec3.create(), [0, 0, 1], playerTransform.rotation,);
+    const inventory = playerEntity.getComponent(WeaponInventory);
+    if (!inventory || !inventory.consumeRound()) {
+        return null;
+    }
+
+    const weapon = inventory.equippedWeapon;
+    if (!weapon) {
+        return null;
+    }
+
+    const spreadAngle = (Math.random() - 0.5) * weapon.spreadDegrees * Math.PI / 180;
+    const shotRotation = quat.rotateY(quat.create(), playerTransform.rotation, spreadAngle);
+    const shotDirection = vec3.transformQuat(vec3.create(), [0, 0, 1], shotRotation);
     
     const bullet = new Entity();
     const bulletTransform = new Transform(TransformType.Free);
     bulletTransform.location = vec3.clone(playerTransform.location);
     bulletTransform.location[1] = 1;
-    bulletTransform.rotation = quat.clone(playerTransform.rotation);
-
+    bulletTransform.rotation = shotRotation;
     bulletTransform.scale = vec3.fromValues(0.05, 0.05, 0.1);
 
     bullet.addComponent(bulletTransform);
-    bullet.addComponent(new Bullet(shotDirection));
+    bullet.addComponent(new Bullet(shotDirection, weapon.damage));
     bullet.addComponent(bulletMesh);
     scene.addEntity(bullet)
     return bullet;
