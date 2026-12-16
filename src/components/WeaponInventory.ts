@@ -1,14 +1,14 @@
 import type { Component } from "../Component.ts";
 
 export const WEAPONS = {
-    pistol: {
-        name: "Pistol",
+    rifle: {
+        name: "Semi-Automatic Rifle",
         damage: 25,
         fireRate: 2,
         fireMode: "semi",
         spreadDegrees: 10,
-        magSize: 12,
-        maxSpareAmmo: 36,
+        magSize: 10,
+        maxSpareAmmo: 30,
     },
     smg: {
         name: "Sub Machine Gun",
@@ -47,9 +47,9 @@ export class WeaponInventory implements Component {
     private inventory = new Map<WeaponId, { mag: number; reserve: number }>();
 
     constructor() {
-        this.addWeapon("pistol");
+        this.addWeapon("rifle");
     }
-    private equippedId: WeaponId = "pistol";
+    private equippedId: WeaponId = "rifle";
 
     get equippedWeapon() {
         return WEAPONS[this.equippedId];

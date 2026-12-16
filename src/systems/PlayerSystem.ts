@@ -81,7 +81,7 @@ export function swapWeapon(scene: Scene, pressedKeys: Set<string>) {
     }
 
     if (pressedKeys.has("Digit1")) {
-        weaponInventory.equip("pistol");
+        weaponInventory.equip("rifle");
     } else if (pressedKeys.has("Digit2")) {
         weaponInventory.equip("smg");
     } else if (pressedKeys.has("Digit3")) {
