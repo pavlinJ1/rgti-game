@@ -67,15 +67,11 @@ export function createZombie(modelScene: Scene) {
 
     const root = new Entity();
     const transform = new Transform(TransformType.Free);
-    transform.scale = [0.3, 0.3, 0.3];
-
+    
     root.addComponent(transform);
     root.addComponent(new Zombie());
     root.addComponent(new CylinderHitbox(0.5));
 
-    modelTransform.rotation = quat.setAxisAngle(
-        quat.create(), [0, 1, 0], -Math.PI / 2,
-    );
     model.parent = root;
 
     return { root, transform, entities: [root, ...modelScene.entities] };

@@ -7,6 +7,7 @@ import { Zombie } from "../components/Zombie.ts";
 import { Entity } from "../Entity.ts";
 import { Bullet } from "../components/Bullet.ts";
 import {WeaponInventory} from "../components/WeaponInventory.js";
+import { pauseAnimation, playAnimation, resetAnimation } from "./AnimationSystem.ts";
 
 export function movePlayer(scene: Scene, pressedKeys: Set<string>, dt: number) {
     const moveX = Number(pressedKeys.has('KeyD')) - Number(pressedKeys.has('KeyA'));
@@ -142,4 +143,39 @@ function pointerToGround(cameraEntity: Entity, pointer_x: number, pointer_y: num
     const groundPoint = vec3.scaleAndAdd(vec3.create(), near, direction, t);
 
     return groundPoint;
+}
+
+export function updatePlayerAnimation(scene: Scene, previousPosition: vec3) {
+    const playerEntity = scene.getEntitiesByComponent(Player)[0];
+    const player = playerEntity?.getComponent(Player);
+    const transform = playerEntity?.getComponent(Transform);
+    if (!playerEntity || !player || !transform) return;
+
+    const movement = vec3.subtract(
+        vec3.create(), transform.location, previousPosition,
+    );
+
+    let nextAnimation = "idle";
+
+    if (Math.hypot(movement[0], movement[2]) > 0.0001) {
+        const inverseRotation = quat.invert(quat.create(), transform.rotation);
+        const localMovement = vec3.transformQuat(
+            vec3.create(), movement, inverseRotation,
+        );
+
+        const [right, , forward] = localMovement;
+
+        if (Math.abs(forward) >= Math.abs(right)) {
+            nextAnimation = forward > 0 ? "walk forward" : "walk backward";
+        } else {
+            nextAnimation = right > 0 ? "walk left" : "walk right";
+        }
+    }
+
+    if (nextAnimation === player.currentAnimation) return;
+
+    pauseAnimation(scene, playerEntity, player.currentAnimation);
+    resetAnimation(scene, playerEntity, nextAnimation);
+    playAnimation(scene, playerEntity, nextAnimation);
+    player.currentAnimation = nextAnimation;
 }

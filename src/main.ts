@@ -11,7 +11,7 @@ import { computeSkins } from "./systems/SkinningSystem.ts";
 import { Transform, TransformType } from "./components/Transform.ts";
 import { Player } from "./components/Player.ts";
 import { Zombie } from "./components/Zombie.ts";
-import {movePlayer, updateCamera, aimPlayer, checkGameOver, swapWeapon} from "./systems/PlayerSystem.ts";
+import {movePlayer, updateCamera, aimPlayer, checkGameOver, swapWeapon, updatePlayerAnimation} from "./systems/PlayerSystem.ts";
 import { updateZombies, moveZombies, zombieAttack } from "./systems/ZombieSystem.ts";
 import { updateProjectiles, shoot } from "./systems/ProjectileSystem.ts";
 import { CylinderHitbox } from "./components/CylinderHitbox.ts";
@@ -53,22 +53,9 @@ if (!scene) {
     throw Error("Could not get GLTF scene!");
 }
 console.log(scene);
-const player = scene.getEntityByName('Okostje');
-player?.addComponent(new Player());
-player?.addComponent(new CylinderHitbox(0.5));
-player?.addComponent(new WeaponInventory())
 
-const weaponInventory = player?.getComponent(WeaponInventory);
-weaponInventory?.addWeapon("smg");
-weaponInventory?.addWeapon("ar")
-weaponInventory?.addWeapon("sniper")
-
-
-const playerTransform = player?.getComponent(Transform);
-if (playerTransform) {
-    const [x, y, z] = playerTransform.location;
-    playerTransform.location = [x, y + 0.2, z];
-}
+const little_guy = scene.getEntityByName('Okostje');
+scene.removeEntityTree(little_guy!);
 
 const ground = scene.getEntityByName('Ravnina.004');
 const groundTransform = ground?.getComponent(Transform);
@@ -127,10 +114,58 @@ if (cameraTransform) {
     cameraTransform.up = [0, 1, 0];
 }
 
+// ------ Scena za playerja (zacasno) ------ //
+const playerResponse = await fetch("data/player.gltf");
+if (!playerResponse.ok) {
+    throw new Error(`Model igralca se ni naložil (${playerResponse.status}).`);
+}
+
+const playerParser = new GLTFParser();
+await playerParser.setJson(await playerResponse.text(), "data/");
+const playerModelScene = await playerParser.parseScene(0);
+if (!playerModelScene) {
+    throw new Error("V player.gltf manjka scena 0.");
+}
+
+const player = new Entity();
+player.name = "Player";
+
+const playerTransform = new Transform(TransformType.Free);
+playerTransform.location = [0, 0, 0];
+
+const weaponInventory = new WeaponInventory();
+weaponInventory.addWeapon("smg");
+weaponInventory.addWeapon("ar");
+weaponInventory.addWeapon("sniper");
+
+player.addComponent(playerTransform);
+player.addComponent(new Player());
+player.addComponent(new CylinderHitbox(0.5));
+player.addComponent(weaponInventory);
+scene.addEntity(player);
+
+// Skupni vizualni starš za vojaka in puško.
+const playerVisual = new Entity();
+const visualTransform = new Transform(TransformType.Free);
+visualTransform.scale = [0.4, 0.4, 0.4];
+visualTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], Math.PI);
+playerVisual.addComponent(visualTransform);
+playerVisual.parent = player;
+scene.addEntity(playerVisual);
+
+for (const entity of playerModelScene.entities) {
+    if (!entity.parent) {
+        entity.parent = playerVisual;
+    }
+    scene.addEntity(entity);
+}
+
+playAnimation(scene, playerVisual, "idle");
+
 // ------ Scena za zombija (zacasno) ------ //
 
 const zombieParser = new GLTFParser();
-const zombieGltf = await fetch("data/zombie.gltf").then((response) =>
+const zombieGltf = await fetch("data/zombie_normal.gltf").then((response) =>
     response.text(),
 );
 
@@ -140,7 +175,7 @@ for (let i = 0; i < 8; i++) {
     const parser = new GLTFParser();
     await parser.setJson(zombieGltf, "data/");
     const modelScene = await parser.parseScene(0);
-    if (!modelScene) throw new Error("V zombie.gltf manjka scena 0.");
+    if (!modelScene) throw new Error("V zombie_normal.gltf manjka scena 0.");
 
     const zombie = createZombie(modelScene);
     zombiePool.push(zombie);
@@ -334,7 +369,9 @@ function update(timestamp: number) {
     lastTime = timestamp;
 
     animateScene(scene, dt);
+    const previousPlayerPosition = vec3.clone(playerTransform.location);
     movePlayer(scene, pressedKeys, dt);
+    updatePlayerAnimation(scene, previousPlayerPosition);
     swapWeapon(scene, pressedKeys);
     resolvePlayerCollision(scene);
     resolveZombieCollision(scene);

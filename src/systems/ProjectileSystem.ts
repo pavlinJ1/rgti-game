@@ -87,7 +87,7 @@ export function shoot(scene: Scene, bulletMesh: Mesh) {
     const bullet = new Entity();
     const bulletTransform = new Transform(TransformType.Free);
     bulletTransform.location = vec3.clone(playerTransform.location);
-    bulletTransform.location[1] = 1;
+    bulletTransform.location[1] = 2;
     bulletTransform.rotation = shotRotation;
     bulletTransform.scale = vec3.fromValues(0.05, 0.05, 0.1);
 

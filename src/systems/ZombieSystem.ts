@@ -3,7 +3,7 @@ import { Player } from "../components/Player.ts";
 import { Transform } from "../components/Transform.ts";
 import { Zombie } from "../components/Zombie.ts";
 import { quat } from "gl-matrix";
-import {isPositionBlocked} from "./CollisionSystem.js";
+import { pauseAnimation, playAnimation, resetAnimation } from "./AnimationSystem.ts";
 
 export function moveZombies(scene: Scene, dt: number) {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
@@ -94,13 +94,18 @@ export function zombieAttack(scene: Scene, dt: number) {
                 zombie.coolingDown = true;
             }
         } else {
-            if (distanceToPlayer <= zombie.attackRange) {
+            if (!zombie.attacking && distanceToPlayer <= zombie.attackRange) {
                 zombie.attacking = true;
+                pauseAnimation(scene, zombieEntity, "slower walk");
+                resetAnimation(scene, zombieEntity, "attack");
+                playAnimation(scene, zombieEntity, "attack");
             }
             if (zombie.coolingDown) {
                 zombie.attackCooldown -= dt;
                 if (zombie.attackCooldown <= 0) {
                     zombie.resetAttack();
+                    pauseAnimation(scene, zombieEntity, "attack");
+                    playAnimation(scene, zombieEntity, "slower walk");
                 }
             }
         }
