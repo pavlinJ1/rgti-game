@@ -91,7 +91,7 @@ export function swapWeapon(scene: Scene, pressedKeys: Set<string>) {
     }
 
     if (pressedKeys.has("KeyR")) {
-        weaponInventory.reload();
+        weaponInventory.beginReload();
     }
 }
 

@@ -338,10 +338,17 @@ function updateHud() {
     }
     const ownedWeapons = weaponInventory.getOwnedWeapons();
     const equipped = weaponInventory.equippedWeapon;
-    const ammo = weaponInventory.getEquippedAmmo();
+    let ammoText = "";
+    if (weaponInventory.isReloading) {
+        ammoText = "Reloading...";
+    } else {
+        const ammo = weaponInventory.getEquippedAmmo();
+        ammoText = `${ammo.mag} / ${ammo.reserve}`;
+    }
     const health = Math.max(0, player.health);
     const score = player.score;
     let waveText = "";
+
     if (wave.preparationTimer > 0) {
         waveText = "Next wave in " + Math.floor(wave.preparationTimer) + "s";
     } else {
@@ -350,7 +357,7 @@ function updateHud() {
     const remaining = scene.getEntitiesByComponent(Zombie).length + wave.remainingToSpawn;
 
     hud.textContent = `HP: ${health}\n
-                       Ammo: ${ammo.mag} / ${ammo.reserve}\n 
+                       ${ammoText}\n 
                        Score: ${score}\n
                        ${waveText}\n
                        Zombies remaining: ${remaining}`;
@@ -388,6 +395,7 @@ function update(timestamp: number) {
     const previousPlayerPosition = vec3.clone(playerTransform.location);
     movePlayer(scene, pressedKeys, dt);
     updatePlayerAnimation(scene, previousPlayerPosition);
+    weaponInventory.updateReload(dt);
     swapWeapon(scene, pressedKeys);
     resolvePlayerCollision(scene);
     resolveZombieCollision(scene);

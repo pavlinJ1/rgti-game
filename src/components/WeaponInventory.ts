@@ -2,13 +2,14 @@ import type { Component } from "../Component.ts";
 
 export const WEAPONS = {
     rifle: {
-        name: "Semi-Automatic Rifle",
+        name: "Rifle",
         damage: 25,
         fireRate: 2,
         fireMode: "semi",
-        spreadDegrees: 10,
+        spreadDegrees: 7,
         magSize: 10,
         maxSpareAmmo: 30,
+        reloadTime: 2,
     },
     smg: {
         name: "Sub Machine Gun",
@@ -18,24 +19,27 @@ export const WEAPONS = {
         spreadDegrees: 12,
         magSize: 30,
         maxSpareAmmo: 90,
+        reloadTime: 1.2,
     },
     ar: {
         name: "Assault Rifle",
         damage: 35,
         fireRate: 7,
         fireMode: "auto",
-        spreadDegrees: 5,
+        spreadDegrees: 8,
         magSize: 30,
         maxSpareAmmo: 90,
+        reloadTime: 1.8,
     },
     sniper: {
         name: "Sniper Rifle",
         damage: 150,
-        fireRate: 0.5,
+        fireRate: 1,
         fireMode: "semi",
         spreadDegrees: 1,
         magSize: 5,
         maxSpareAmmo: 15,
+        reloadTime: 2.5,
     }
 };
 
@@ -44,12 +48,19 @@ export type WeaponId = keyof typeof WEAPONS;
 export type Weapon = (typeof WEAPONS)[WeaponId];
 
 export class WeaponInventory implements Component {
-    private inventory = new Map<WeaponId, { mag: number; reserve: number }>();
-
     constructor() {
         this.addWeapon("rifle");
     }
+
+    private inventory = new Map<WeaponId, { mag: number; reserve: number }>();
+
     private equippedId: WeaponId = "rifle";
+
+    public reloadTimer = 0;
+
+    get isReloading(): boolean {
+        return this.reloadTimer > 0;
+    }
 
     get equippedWeapon() {
         return WEAPONS[this.equippedId];
@@ -68,7 +79,8 @@ export class WeaponInventory implements Component {
     }
 
     equip(id: WeaponId) {
-        if (this.inventory.has(id)) {
+        if (this.inventory.has(id) && id !== this.equippedId) {
+            this.reloadTimer = 0;
             this.equippedId = id;
         }
     }
@@ -82,6 +94,10 @@ export class WeaponInventory implements Component {
     }
 
     consumeRound(): boolean {
+        if (this.isReloading) {
+            return false;
+        }
+
         const ammo = this.getEquippedAmmo();
         if (ammo.mag <= 0) {
             return false;
@@ -91,12 +107,30 @@ export class WeaponInventory implements Component {
         return true;
     }
 
-    reload() {
+    beginReload() {
         const ammo = this.getEquippedAmmo();
-        const roundsMissing = this.equippedWeapon.magSize - ammo.mag;
-        const roundsLoaded = Math.min(roundsMissing, ammo.reserve);
 
-        ammo.mag += roundsLoaded;
-        ammo.reserve -= roundsLoaded;
+        if (this.isReloading || ammo.mag >= this.equippedWeapon.magSize || ammo.reserve <= 0) {
+            return;
+        }
+
+        this.reloadTimer = this.equippedWeapon.reloadTime;
+    }
+
+    updateReload(dt: number) {
+        if (!this.isReloading) {
+            return;
+        }
+
+        this.reloadTimer = Math.max(0, this.reloadTimer - dt);
+
+        if (this.reloadTimer === 0) {
+            const ammo = this.getEquippedAmmo();
+            const roundsMissing = this.equippedWeapon.magSize - ammo.mag;
+            const roundsLoaded = Math.min(roundsMissing, ammo.reserve);
+
+            ammo.mag += roundsLoaded;
+            ammo.reserve -= roundsLoaded;
+        }
     }
 }
