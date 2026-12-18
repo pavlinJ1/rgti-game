@@ -11,6 +11,7 @@ import {_createTransformBuffers} from "./BufferInitSystem.js";
 import type {Wave} from "../data/Wave.js";
 import { Camera } from "../components/Camera.js";
 import { playAnimation, resetAnimation } from "./AnimationSystem.ts";
+import type { ZombieType } from "../components/Zombie.ts";
 
 const spawnPoints: vec3[] = [
     [-5, 1, -5],
@@ -57,7 +58,7 @@ function isOutsideFov(cameraEntity: Entity, position: vec3, margin: number): boo
     return ndc[0] < -1 - margin || ndc[0] > 1 + margin || ndc[1] < -1 - margin || ndc[1] > 1 + margin;
 }
 
-export function createZombie(modelScene: Scene) {
+export function createZombie(modelScene: Scene, type: ZombieType) {
     const model = modelScene.entities.find(entity => !entity.parent);
     const modelTransform = model?.getComponent(Transform);
 
@@ -69,15 +70,23 @@ export function createZombie(modelScene: Scene) {
     const transform = new Transform(TransformType.Free);
     
     root.addComponent(transform);
-    root.addComponent(new Zombie());
+    root.addComponent(new Zombie(type));
     root.addComponent(new CylinderHitbox(0.5));
 
     model.parent = root;
 
-    return { root, transform, entities: [root, ...modelScene.entities] };
+    return { type, root, transform, entities: [root, ...modelScene.entities] };
 }
 
 export function waveSpawning(scene: Scene, zombiePool: ReturnType<typeof createZombie>[], wave: Wave, dt: number) {
+    if (wave.preparationTimer > 0) {
+    wave.preparationTimer = Math.max(0, wave.preparationTimer - dt);
+    if (wave.preparationTimer > 0) {
+        return;
+    }
+    wave.spawnTimer = 0;
+    }
+
     if (wave.remainingToSpawn <= 0) {
         if (scene.getEntitiesByComponent(Zombie).length === 0) {
             wave.nextWave();
@@ -94,20 +103,20 @@ export function waveSpawning(scene: Scene, zombiePool: ReturnType<typeof createZ
         return;
     }
     const position: vec3 = getRandomSpawnPoint();
-    const zombie = zombiePool.find(instance => !scene.entities.includes(instance!.root));
 
-    if (!zombie ||
-        isPositionBlocked(scene, zombie.root, position[0], position[2]) ||
-        !isOutsideFov(cameraEntity, position, 0.1)
-    ) {
+    const available = zombiePool.filter(instance => instance !== undefined && !scene.entities.includes(instance.root));
+    const availableTypes = new Set(available.map(instance => instance!.type));
+    const type = wave.chooseZombieType(availableTypes);
+    const zombie = available.find(instance => instance!.type === type);
+
+    if (!zombie || isPositionBlocked(scene, zombie.root, position[0], position[2]) || !isOutsideFov(cameraEntity, position, 0.1)) {
         wave.spawnTimer = 0.25;
         return;
     }
 
     zombie.transform.location = vec3.clone(position);
-    zombie.transform.location[1] = 0; // Stare krogle so se pojavile na y = 1.
-    quat.identity(zombie.transform.rotation);
-    zombie.root.addComponent(new Zombie()); // Sveže zdravje in stanje napada.
+    
+    zombie.root.addComponent(new Zombie(zombie.type));
 
     for (const entity of zombie.entities) {
         scene.addEntity(entity);

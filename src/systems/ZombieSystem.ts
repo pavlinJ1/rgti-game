@@ -4,6 +4,7 @@ import { Transform } from "../components/Transform.ts";
 import { Zombie } from "../components/Zombie.ts";
 import { quat } from "gl-matrix";
 import { pauseAnimation, playAnimation, resetAnimation } from "./AnimationSystem.ts";
+import type { Wave } from "../data/Wave.ts";
 
 export function moveZombies(scene: Scene, dt: number) {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
@@ -43,7 +44,7 @@ export function moveZombies(scene: Scene, dt: number) {
     }
 }
 
-export function updateZombies(scene: Scene, dt: number) {
+export function updateZombies(scene: Scene, wave: Wave, dt: number) {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
     const player = playerEntity.getComponent(Player);
     if (!player) {
@@ -62,12 +63,12 @@ export function updateZombies(scene: Scene, dt: number) {
         }
         if (zombie.health <= 0) {
             scene.removeEntityTree(zombieEntity);
-            player.score += 100;
+            player.score += 100 * zombie.score_multiplier * wave.scoreMultiplier;
         }
     }
 }
 
-export function zombieAttack(scene: Scene, dt: number) {
+export function zombieAttack(scene: Scene, wave: Wave, dt: number) {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
     const playerTransform = playerEntity.getComponent(Transform);
     const player = playerEntity.getComponent(Player);
@@ -89,7 +90,7 @@ export function zombieAttack(scene: Scene, dt: number) {
             zombie.attackDuration -= dt;
             if (zombie.attackDuration <= 0) {
                 if (distanceToPlayer <= zombie.attackRange) {
-                    player.health -= zombie.damage;
+                    player.health -= zombie.damage * wave.damageMultiplier;
                 }
                 zombie.coolingDown = true;
             }

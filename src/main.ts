@@ -164,24 +164,35 @@ playAnimation(scene, playerVisual, "idle");
 
 // ------ Scena za zombija (zacasno) ------ //
 
-const zombieParser = new GLTFParser();
-const zombieGltf = await fetch("data/zombie_normal.gltf").then((response) =>
-    response.text(),
-);
+const zombieAssets = [
+    { type: "normal", path: "data/zombie_normal.gltf", count: 20 },
+    { type: "rotten", path: "data/zombie_rotten.gltf", count: 20 },
+    { type: "armored", path: "data/zombie_armor.gltf", count: 10 },
+] as const;
 
-const zombiePool: ReturnType<typeof createZombie>[] = [];
+const zombiePool: NonNullable<ReturnType<typeof createZombie>>[] = [];
 
-for (let i = 0; i < 8; i++) {
-    const parser = new GLTFParser();
-    await parser.setJson(zombieGltf, "data/");
-    const modelScene = await parser.parseScene(0);
-    if (!modelScene) throw new Error("V zombie_normal.gltf manjka scena 0.");
+for (const asset of zombieAssets) {
+    const response = await fetch(asset.path);
+    if (!response.ok) {
+        throw new Error(`Model ${asset.path} se ni naložil (${response.status}).`);
+    }
 
-    const zombie = createZombie(modelScene);
-    zombiePool.push(zombie);
+    const gltf = await response.text();
 
-    for (const entity of zombie!.entities) {
-        scene.addEntity(entity);
+    for (let i = 0; i < asset.count; i++) {
+        const parser = new GLTFParser();
+        await parser.setJson(gltf, "data/");
+        const modelScene = await parser.parseScene(0);
+        if (!modelScene) throw new Error(`V ${asset.path} manjka scena 0.`);
+
+        const zombie = createZombie(modelScene, asset.type);
+        if (!zombie) throw new Error(`V ${asset.path} manjka koren modela.`);
+
+        zombiePool.push(zombie);
+        for (const entity of zombie.entities) {
+            scene.addEntity(entity);
+        }
     }
 }
 
@@ -330,13 +341,18 @@ function updateHud() {
     const ammo = weaponInventory.getEquippedAmmo();
     const health = Math.max(0, player.health);
     const score = player.score;
-    const waveNumber = wave.number;
+    let waveText = "";
+    if (wave.preparationTimer > 0) {
+        waveText = "Next wave in " + Math.floor(wave.preparationTimer) + "s";
+    } else {
+        waveText = "Wave: " + wave.number;
+    }
     const remaining = scene.getEntitiesByComponent(Zombie).length + wave.remainingToSpawn;
 
     hud.textContent = `HP: ${health}\n
                        Ammo: ${ammo.mag} / ${ammo.reserve}\n 
                        Score: ${score}\n
-                       Wave: ${waveNumber}\n
+                       ${waveText}\n
                        Zombies remaining: ${remaining}`;
 
     weaponHud.textContent = ownedWeapons
@@ -392,10 +408,10 @@ function update(timestamp: number) {
             renderState.unlitRenderer?.registerModel(renderState.device, bullet);
         }
     }
-    updateZombies(scene, dt);
+    updateZombies(scene, wave, dt);
     waveSpawning(scene, zombiePool, wave, dt);
     moveZombies(scene, dt);
-    zombieAttack(scene, dt);
+    zombieAttack(scene, wave, dt);
     updateProjectiles(scene, dt);
 
     computeTransforms(scene);
