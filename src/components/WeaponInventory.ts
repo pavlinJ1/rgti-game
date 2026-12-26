@@ -2,6 +2,7 @@ import type { Component } from "../Component.ts";
 
 export const WEAPONS = {
     rifle: {
+        modelPath: "data/sniper.gltf",
         name: "Rifle",
         damage: 25,
         fireRate: 2,
@@ -12,6 +13,7 @@ export const WEAPONS = {
         reloadTime: 2,
     },
     smg: {
+        modelPath: "data/sniper.gltf",
         name: "Sub Machine Gun",
         damage: 20,
         fireRate: 10,
@@ -22,6 +24,7 @@ export const WEAPONS = {
         reloadTime: 1.2,
     },
     ar: {
+        modelPath: "data/sniper.gltf",
         name: "Assault Rifle",
         damage: 35,
         fireRate: 7,
@@ -32,6 +35,7 @@ export const WEAPONS = {
         reloadTime: 1.8,
     },
     sniper: {
+        modelPath: "data/sniper.gltf",
         name: "Sniper Rifle",
         damage: 150,
         fireRate: 1,
@@ -60,6 +64,10 @@ export class WeaponInventory implements Component {
 
     get isReloading(): boolean {
         return this.reloadTimer > 0;
+    }
+
+    get equippedWeaponId(): WeaponId {
+        return this.equippedId;
     }
 
     get equippedWeapon() {

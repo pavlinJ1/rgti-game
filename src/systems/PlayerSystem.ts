@@ -107,7 +107,7 @@ export function checkGameOver(scene: Scene): boolean {
     return false;
 }
 
-function pointerToGround(cameraEntity: Entity, pointer_x: number, pointer_y: number, canvas: HTMLCanvasElement) {
+export function pointerToGround(cameraEntity: Entity, pointer_x: number, pointer_y: number, canvas: HTMLCanvasElement) {
     const camera = cameraEntity.getComponent(Camera);
     const cameraTransform = cameraEntity.getComponent(Transform);
     const view = cameraTransform?.viewMatrix;

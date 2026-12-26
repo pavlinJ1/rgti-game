@@ -1,4 +1,4 @@
-import {quat, vec3} from "gl-matrix";
+import {quat, vec3, mat4} from "gl-matrix";
 import type { Scene } from "../Scene.ts";
 import { Bullet } from "../components/Bullet.ts";
 import { Transform, TransformType } from "../components/Transform.ts";
@@ -8,6 +8,7 @@ import { Zombie } from "../components/Zombie.ts";
 import { CylinderHitbox } from "../components/CylinderHitbox.ts";
 import type {Mesh} from "../components/Mesh.js";
 import {WeaponInventory} from "../components/WeaponInventory.js";
+import {computeTransforms} from "./TransformSystem.js";
 
 export function updateProjectiles(scene: Scene, dt: number) {
     const zombies = scene.getEntitiesByComponent(Zombie);
@@ -63,20 +64,22 @@ export function updateProjectiles(scene: Scene, dt: number) {
     }
 }
 
-export function shoot(scene: Scene, bulletMesh: Mesh) {
+export function shoot(scene: Scene, bulletMesh: Mesh, weaponEntities: Entity[]): Entity | null {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
     const playerTransform = playerEntity.getComponent(Transform);
     const player = playerEntity.getComponent(Player);
-    if (!player || !playerTransform) {
+    const muzzle = weaponEntities.find(entity => entity.name === "muzzle")?.getComponent(Transform);
+
+    if (!player || !playerTransform || !muzzle) {
         return null;
     }
     const inventory = playerEntity.getComponent(WeaponInventory);
-    if (!inventory || !inventory.consumeRound()) {
+    if (!inventory) {
         return null;
     }
 
     const weapon = inventory.equippedWeapon;
-    if (!weapon) {
+    if (!weapon || !inventory.consumeRound()) {
         return null;
     }
 
@@ -86,8 +89,8 @@ export function shoot(scene: Scene, bulletMesh: Mesh) {
     
     const bullet = new Entity();
     const bulletTransform = new Transform(TransformType.Free);
-    bulletTransform.location = vec3.clone(playerTransform.location);
-    bulletTransform.location[1] = 2;
+    computeTransforms(scene);
+    bulletTransform.location = mat4.getTranslation(vec3.create(), muzzle.worldMatrix);
     bulletTransform.rotation = shotRotation;
     bulletTransform.scale = vec3.fromValues(0.05, 0.05, 0.1);
 

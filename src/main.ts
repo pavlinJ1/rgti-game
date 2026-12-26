@@ -18,12 +18,12 @@ import { CylinderHitbox } from "./components/CylinderHitbox.ts";
 import { Light, LightType } from "./components/Light.ts";
 import { Entity } from "./Entity.ts";
 import { createCube } from "./Utils.js";
-import { vec3, quat} from "gl-matrix";
+import { vec3, quat } from "gl-matrix";
 import { Mesh } from "./components/Mesh.js";
 import {resolvePlayerCollision, resolveZombieCollision} from "./systems/CollisionSystem.js";
 import { createZombie, waveSpawning } from "./systems/ZombieSpawnSystem.js";
 import { Wave } from "./data/Wave.js";
-import {WeaponInventory, WEAPONS} from "./components/WeaponInventory.js";
+import { WeaponInventory, WEAPONS, type WeaponId } from "./components/WeaponInventory.js";
 
 // ------ Create sample scene ------ //
 
@@ -115,7 +115,7 @@ if (cameraTransform) {
 }
 
 // ------ Scena za playerja (zacasno) ------ //
-const playerResponse = await fetch("data/player.gltf");
+const playerResponse = await fetch("data/player2.gltf");
 if (!playerResponse.ok) {
     throw new Error(`Model igralca se ni naložil (${playerResponse.status}).`);
 }
@@ -124,7 +124,7 @@ const playerParser = new GLTFParser();
 await playerParser.setJson(await playerResponse.text(), "data/");
 const playerModelScene = await playerParser.parseScene(0);
 if (!playerModelScene) {
-    throw new Error("V player.gltf manjka scena 0.");
+    throw new Error("V player2.gltf manjka scena 0.");
 }
 
 const player = new Entity();
@@ -147,8 +147,6 @@ scene.addEntity(player);
 // Skupni vizualni starš za vojaka in puško.
 const playerVisual = new Entity();
 const visualTransform = new Transform(TransformType.Free);
-visualTransform.scale = [0.4, 0.4, 0.4];
-visualTransform.rotation = quat.setAxisAngle(quat.create(), [0, 1, 0], Math.PI);
 playerVisual.addComponent(visualTransform);
 playerVisual.parent = player;
 scene.addEntity(playerVisual);
@@ -161,6 +159,46 @@ for (const entity of playerModelScene.entities) {
 }
 
 playAnimation(scene, playerVisual, "idle");
+
+const weaponSocket = playerModelScene.getEntityByName("weapon_socket");
+if (!weaponSocket) {
+    throw new Error("V player2.gltf manjka weapon_socket.");
+}
+
+const weaponModels = new Map<WeaponId, Entity[]>();
+const weaponFiles = new Map<string, string>();
+
+for (const id of Object.keys(WEAPONS) as WeaponId[]) {
+    const { modelPath } = WEAPONS[id];
+    let gltf = weaponFiles.get(modelPath);
+    if (gltf === undefined) {
+        const response = await fetch(modelPath);
+        if (!response.ok) {
+            throw new Error(`Model orožja ${modelPath} se ni naložil (${response.status}).`);
+        }
+        gltf = await response.text();
+        weaponFiles.set(modelPath, gltf);
+    }
+
+    const parser = new GLTFParser();
+    const modelDirectory = modelPath.slice(0, modelPath.lastIndexOf("/") + 1);
+    await parser.setJson(gltf, modelDirectory);
+    const modelScene = await parser.parseScene(0);
+    if (!modelScene) {
+        throw new Error(`V ${modelPath} manjka scena 0.`);
+    }
+
+    weaponModels.set(id, modelScene.entities);
+    for (const entity of modelScene.entities) {
+        if (!entity.parent) entity.parent = weaponSocket;
+        scene.addEntity(entity);
+        const transform = entity.getComponent(Transform);
+        if (transform) {                                                  // korekcija kota puske
+            const correction = quat.setAxisAngle(quat.create(), [0, 1, 0], 4 * Math.PI / 180);
+            transform.rotation = quat.multiply(quat.create(), correction, transform.rotation,);
+        }
+    }
+}
 
 // ------ Scena za zombija (zacasno) ------ //
 
@@ -230,6 +268,14 @@ createBuffers(renderState, scene);
 // ------ Prepare pipelines ------ //
 
 await prepareRendering(renderState, scene);
+
+let visibleWeaponId = weaponInventory.equippedWeaponId;
+for (const [id, entities] of weaponModels) {
+    if (id === visibleWeaponId) continue;
+    for (const entity of entities) {
+        scene.removeEntity(entity);
+    }
+}
 
 // ------ Pripravimo mesh za bullet (zacasno) ------ //
 
@@ -397,6 +443,16 @@ function update(timestamp: number) {
     updatePlayerAnimation(scene, previousPlayerPosition);
     weaponInventory.updateReload(dt);
     swapWeapon(scene, pressedKeys);
+    const equippedWeaponId = weaponInventory.equippedWeaponId;
+    if (equippedWeaponId !== visibleWeaponId) {
+        for (const entity of weaponModels.get(visibleWeaponId) ?? []) {
+            scene.removeEntity(entity);
+        }
+        for (const entity of weaponModels.get(equippedWeaponId) ?? []) {
+            scene.addEntity(entity);
+        }
+        visibleWeaponId = equippedWeaponId;
+    }
     resolvePlayerCollision(scene);
     resolveZombieCollision(scene);
     updateCamera(scene);
@@ -409,7 +465,7 @@ function update(timestamp: number) {
     firePressed = false;
 
     if (weapon && wantsToShoot && timestamp >= nextShotAt) {
-        const bullet = shoot(scene, bulletMesh);
+        const bullet = shoot(scene, bulletMesh, weaponModels.get(equippedWeaponId)!);
         if (bullet) {
             nextShotAt = timestamp + 1000 / weapon.fireRate;
             _createTransformBuffers(renderState, bullet);
