@@ -70,6 +70,10 @@ export class WeaponInventory implements Component {
         return this.equippedId;
     }
 
+    hasWeapon(id: WeaponId): boolean {
+    return this.inventory.has(id);
+    }
+
     get equippedWeapon() {
         return WEAPONS[this.equippedId];
     }
@@ -140,5 +144,16 @@ export class WeaponInventory implements Component {
             ammo.mag += roundsLoaded;
             ammo.reserve -= roundsLoaded;
         }
+    }
+
+    addAmmo(id: WeaponId, amount: number): boolean {
+        const ammo = this.inventory.get(id);
+        if (!ammo) return false;
+
+        const added = Math.min(amount, WEAPONS[id].maxSpareAmmo - ammo.reserve);
+        if (added <= 0) return false;
+
+        ammo.reserve += added;
+        return true;
     }
 }

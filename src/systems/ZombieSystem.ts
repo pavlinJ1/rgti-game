@@ -2,7 +2,7 @@ import type { Scene } from "../Scene.ts";
 import { Player } from "../components/Player.ts";
 import { Transform } from "../components/Transform.ts";
 import { Zombie } from "../components/Zombie.ts";
-import { quat } from "gl-matrix";
+import { quat, vec3 } from "gl-matrix";
 import { pauseAnimation, playAnimation, resetAnimation } from "./AnimationSystem.ts";
 import type { Wave } from "../data/Wave.ts";
 
@@ -44,11 +44,11 @@ export function moveZombies(scene: Scene, dt: number) {
     }
 }
 
-export function updateZombies(scene: Scene, wave: Wave, dt: number) {
+export function updateZombies(scene: Scene, wave: Wave, dt: number): vec3 | null {
     const playerEntity = scene.getEntitiesByComponent(Player)[0];
     const player = playerEntity.getComponent(Player);
     if (!player) {
-        return;
+        return null;
     }
     for (const zombieEntity of scene.getEntitiesByComponent(Zombie)) {
         const zombie = zombieEntity.getComponent(Zombie);
@@ -62,10 +62,13 @@ export function updateZombies(scene: Scene, wave: Wave, dt: number) {
             }
         }
         if (zombie.health <= 0) {
+            const deathPosition = zombieEntity.getComponent(Transform)!.location;
             scene.removeEntityTree(zombieEntity);
             player.score += 100 * zombie.score_multiplier * wave.scoreMultiplier;
+            return deathPosition;
         }
     }
+    return null;
 }
 
 export function zombieAttack(scene: Scene, wave: Wave, dt: number) {

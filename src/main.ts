@@ -24,6 +24,7 @@ import {resolvePlayerCollision, resolveZombieCollision} from "./systems/Collisio
 import { createZombie, waveSpawning } from "./systems/ZombieSpawnSystem.js";
 import { Wave } from "./data/Wave.js";
 import { WeaponInventory, WEAPONS, type WeaponId } from "./components/WeaponInventory.js";
+import { rollPickup, createPickup, updatePickups } from "./systems/PickupSystem.ts";
 
 // ------ Create sample scene ------ //
 
@@ -134,9 +135,9 @@ const playerTransform = new Transform(TransformType.Free);
 playerTransform.location = [0, 0, 0];
 
 const weaponInventory = new WeaponInventory();
-weaponInventory.addWeapon("smg");
-weaponInventory.addWeapon("ar");
-weaponInventory.addWeapon("sniper");
+// weaponInventory.addWeapon("smg");
+// weaponInventory.addWeapon("ar");
+// weaponInventory.addWeapon("sniper");
 
 player.addComponent(playerTransform);
 player.addComponent(new Player());
@@ -472,7 +473,18 @@ function update(timestamp: number) {
             renderState.unlitRenderer?.registerModel(renderState.device, bullet);
         }
     }
-    updateZombies(scene, wave, dt);
+    const deathPosition = updateZombies(scene, wave, dt);
+    if (deathPosition) {
+        const item = rollPickup(wave.number);
+        if (item) {
+            const pickup = createPickup(item, deathPosition, bulletMesh);
+            _createTransformBuffers(renderState, pickup);
+            renderState.unlitRenderer?.registerModel(renderState.device, pickup);
+            scene.addEntity(pickup);
+        }
+    }
+    updatePickups(scene);
+
     waveSpawning(scene, zombiePool, wave, dt);
     moveZombies(scene, dt);
     zombieAttack(scene, wave, dt);
